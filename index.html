@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Laraib Butt | Engineering Journal</title>
+  <title>Laraib Butt | Research Journal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Patrick+Hand&family=Caveat:wght@400;600&display=swap" rel="stylesheet">
@@ -31,27 +31,27 @@
   <main class="page">
     <aside class="sidebar">
       <h1 class="brand">laraib<br>butt</h1>
-      <p class="journal-label">data scientist, researcher, ai/ml engineer,<br>and problem solver.</p>
+      <p class="journal-label">data scientist, ml researcher,<br>and curious experimenter.</p>
       <svg class="cat" viewBox="0 0 120 90" aria-hidden="true">
         <path d="M20 65 Q25 20 55 45 Q80 15 92 62 Q70 78 42 72 Z" fill="none" stroke="currentColor" stroke-width="3"/>
         <path d="M48 52h1M69 52h1M54 64q9 7 18 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
       </svg>
       <ul class="nav-list">
         <li><a href="#about">p.1 — who am i</a></li>
-        <li><a href="#map">p.2 — skills and project map</a></li>
-        <li><a href="#projects">p.3 — build log</a></li>
+        <li><a href="#map">p.2 — research map</a></li>
+        <li><a href="#projects">p.3 — research log</a></li>
         <li><a href="#contact">p.4 — contact me</a></li>
       </ul>
       <div class="sticky-note">
         Currently:<br>
-        exploring, researching and building systems with AI/ML, data, or robotics
+        studying ML models, evaluating experiments, and writing down what actually worked
       </div>
     </aside>
 
     <header class="hero">
       <span class="wear-fold" aria-hidden="true"></span>
-      <p class="quote"><span class="mark">“</span>I build intelligent systems across software, hardware, and data.<span class="mark">”</span></p>
-      <p class="meta">personal + academic projects portfolio</p>
+      <p class="quote"><span class="mark">“</span>I explore data, train models, and test ideas until the research question gets clearer.<span class="mark">”</span></p>
+      <p class="meta">research journal · ml experiments · data science notes</p>
       <span class="erased-ghost" aria-hidden="true">todo: organize this notebook someday</span>
     </header>
 
@@ -63,19 +63,19 @@
           who am i
           <svg class="underline-draw" viewBox="0 0 120 8" preserveAspectRatio="none"><path d="M2 5 Q30 2 60 5 T118 4"/></svg>
         </h2>
-        <p>Third-year Data Science student at FAST. I fill this notebook with ML experiments, full-stack builds, automation hacks, and robotics prototypes.</p>
+        <p>Third-year Data Science student at FAST. This notebook is mostly ML experiments, classification work, NLP notes, and evaluation scribbles — with a few applied systems and earlier builds tucked in the back.</p>
       </section>
 
       <section class="spread map-wrap" id="map">
         <span class="wear-smudge" style="bottom:42px;right:8%;--smudge-tilt:-18deg" aria-hidden="true"></span>
         <span class="margin-note margin-note--right">my brain on paper</span>
         <h2 class="section-title reveal-title">
-          skills and project map
+          skills and research map
           <svg class="underline-draw" viewBox="0 0 160 8" preserveAspectRatio="none"><path d="M2 5 Q50 1 90 5 T158 3"/></svg>
         </h2>
-        <p class="section-copy"><br>A map for my skills and projects. Tap a ☆ to jump to that project entry.</p>
+        <p class="section-copy"><br>A map of research projects and the skills around them. Tap a ☆ to jump to that notebook entry.</p>
 
-        <svg class="map-svg" viewBox="0 0 1000 600" role="img" aria-label="Skills and project map">
+        <svg class="map-svg" viewBox="0 0 1000 600" role="img" aria-label="Skills and research map">
           <g id="map-links"></g>
           <g id="map-nodes"></g>
         </svg>
@@ -84,6 +84,88 @@
       </section>
 
       <section class="journal-entries" id="projects">
+        <header class="journal-chapter">
+          <h3 class="journal-chapter-title">research &amp; machine learning</h3>
+          <p class="journal-chapter-copy">classification, NLP, evaluation notes, and data experiments</p>
+        </header>
+
+        <article class="journal-entry reveal-entry" id="spl">
+          <p class="entry-meta">entry · fall 2026 · quantitative research</p>
+          <h3 class="entry-title">Smart Portfolio Lab</h3>
+          <p class="entry-note">wanted to understand risk, not just returns</p>
+          <p class="journal-line"><span class="lbl">why →</span> Curious how classical portfolio theory behaves once you stop reading slides and start testing allocations.</p>
+          <p class="journal-line"><span class="lbl">question →</span> Can equal-weight, min-variance, and max-Sharpe portfolios beat a simple SPY baseline after costs and drawdowns?</p>
+          <p class="journal-line"><span class="lbl">method →</span> Built a notebook lab for traditional portfolio optimization, then backtested strategies against SPY.</p>
+          <p class="journal-line"><span class="lbl">learned →</span> Optimization looks elegant until volatility, covariance estimates, and evaluation choices start arguing with each other.</p>
+          <div class="tech-scribble"><span>Python</span><span>NumPy</span><span>backtesting</span><span>finance</span></div>
+          <a class="entry-link" href="https://github.com/laraib-b/smart-portfolio-lab" target="_blank" rel="noopener noreferrer">→ github repo</a>
+        </article>
+
+        <article class="journal-entry reveal-entry" id="fd">
+          <p class="entry-meta">entry · fall 2026 · imbalanced classification</p>
+          <h3 class="entry-title">Credit Card Fraud Detection</h3>
+          <p class="entry-note">rare positives change everything</p>
+          <p class="journal-line"><span class="lbl">why →</span> Wanted a realistic classification problem where accuracy alone is a trap.</p>
+          <p class="journal-line"><span class="lbl">problem →</span> Fraud is rare, so models can look “good” while missing the cases that matter.</p>
+          <p class="journal-line"><span class="lbl">method →</span> Used SMOTE for class imbalance, then compared Logistic Regression and Random Forest.</p>
+          <p class="journal-line"><span class="lbl">learned →</span> Resampling helps, but you still have to judge models with recall, precision, and context — not vanity metrics.</p>
+          <div class="tech-scribble"><span>scikit-learn</span><span>SMOTE</span><span>Random Forest</span><span>Logistic Regression</span></div>
+          <a class="entry-link" href="https://github.com/laraib-b/fraud-detection" target="_blank" rel="noopener noreferrer">→ github repo</a>
+        </article>
+
+        <article class="journal-entry reveal-entry" id="bclr">
+          <p class="entry-meta">entry · fall 2026 · healthcare ML</p>
+          <h3 class="entry-title">Breast Cancer Logistic Regression</h3>
+          <p class="entry-note">interpretable baseline first</p>
+          <p class="journal-line"><span class="lbl">why →</span> Wanted a clean medical classification baseline before jumping to heavier models.</p>
+          <p class="journal-line"><span class="lbl">problem →</span> Separate malignant vs benign cases with a model I can actually explain.</p>
+          <p class="journal-line"><span class="lbl">method →</span> Trained logistic regression for breast cancer classification and inspected feature influence.</p>
+          <p class="journal-line"><span class="lbl">learned →</span> A simple model is still research if the evaluation and feature story are honest.</p>
+          <div class="tech-scribble"><span>scikit-learn</span><span>logistic regression</span><span>healthcare</span><span>classification</span></div>
+          <a class="entry-link" href="https://github.com/laraib-b/breast-cancer-logistic-regression" target="_blank" rel="noopener noreferrer">→ github repo</a>
+        </article>
+
+        <article class="journal-entry reveal-entry" id="nlp">
+          <p class="entry-meta">entry · fall 2026 · NLP</p>
+          <h3 class="entry-title">IMDB Sentiment Analysis</h3>
+          <p class="entry-note">text is messy in a useful way</p>
+          <p class="journal-line"><span class="lbl">why →</span> Wanted to practice classical NLP before treating transformers as the default answer.</p>
+          <p class="journal-line"><span class="lbl">problem →</span> Classify IMDB movie reviews as positive or negative from raw text.</p>
+          <p class="journal-line"><span class="lbl">method →</span> TF-IDF features with Naive Bayes and Linear SVM for text classification.</p>
+          <p class="journal-line"><span class="lbl">learned →</span> Sparse text features still go far — and comparing two simple models teaches more than tuning one flashy one.</p>
+          <div class="tech-scribble"><span>NLP</span><span>TF-IDF</span><span>Naive Bayes</span><span>Linear SVM</span></div>
+          <a class="entry-link" href="https://github.com/laraib-b/nlp-sentiment-analysis" target="_blank" rel="noopener noreferrer">→ github repo</a>
+        </article>
+
+        <article class="journal-entry reveal-entry" id="ih">
+          <p class="entry-meta">entry #04 · winter 2025 · data &amp; analytics</p>
+          <h3 class="entry-title">InstaHealth Dashboard</h3>
+          <p class="journal-line"><span class="lbl">why →</span> Was curious how to turn messy usage data into something I could query and visualize.</p>
+          <p class="journal-line"><span class="lbl">build →</span> Flask/MySQL analytics dashboard with charts, SQL execution, filtering, EDA views.</p>
+          <p class="journal-line"><span class="lbl">data →</span> Took raw Instagram Usage Data (unormalized) and built DB in SQL.</p>
+          <p class="journal-line"><span class="lbl">EDA →</span> Built EDA views in python and then used them to build a dashboard in flask.</p>
+          <div class="tech-scribble"><span>Flask</span><span>MySQL</span><span>EDA</span><span>charts</span></div>
+        </article>
+
+        <header class="journal-chapter">
+          <h3 class="journal-chapter-title">applied ai &amp; systems</h3>
+          <p class="journal-chapter-copy">where models and sensors have to survive the real world</p>
+        </header>
+
+        <article class="journal-entry reveal-entry" id="hk">
+          <span class="wear-smudge" style="top:12px;right:18px;--smudge-tilt:8deg;width:48px;height:20px" aria-hidden="true"></span>
+          <p class="entry-meta">entry #06 · semester 4 · spring 2026 · probably my most meaningful project</p>
+          <h3 class="entry-title">Hamara Kisaan (app + web)</h3>
+          <p class="entry-note">very proud of this one</p>
+          <p class="journal-line"><span class="lbl">why →</span> Farmers in Pakistan rely on govt SMS system to get updates about weather, crop info etc with no system based on WiFi or internet</p>
+          <p class="journal-line"><span class="lbl">problem →</span> Crops disease detection, weather updates and advisories, relevant news and information isn't accessible to them</p>
+          <p class="journal-line"><span class="lbl">build →</span> Urdu-first agriculture platform: TensorFlow disease detection, weather API, news API, Flask backend, React frontend. App portal for farmers, web portal for admins</p>
+          <p class="journal-line"><span class="lbl">challenge →</span> Training a TensorFlow model on limited local data. Limited APIs available for Pakistan relevant news, weather and crop info. SMS integration within app.</p>
+          <p class="journal-line"><span class="lbl">learned →</span> First full-stack project - learnt APIs, React, TensorFlow, Flask server and so much more.</p>
+          <div class="tech-scribble"><span>TensorFlow</span><span>Flask</span><span>React</span><span>MySQL</span></div>
+          <a class="entry-link" href="https://github.com/laraib-b/Hamara-Kisaan" target="_blank" rel="noopener noreferrer">→ github repo</a>
+        </article>
+
         <article class="journal-entry reveal-entry" id="nsort">
           <p class="entry-meta">entry #07 · june · summer 2026</p>
           <h3 class="entry-title">AI Email Sorter (n8n)</h3>
@@ -93,7 +175,6 @@
           <p class="journal-line"><span class="lbl">solution →</span> Classifying and organzing the emails.</p>
           <p class="journal-line"><span class="lbl">build →</span> n8n workflow that reads Gmail, classifies with OpenAI, forwards to categorized Discord channels.</p>
           <p class="journal-line"><span class="lbl">learned →</span> Automation through n8n - triggers, API keys and flows</p>
-          
           <svg class="arch-sketch arch-sketch--tree arch-sketch--text" viewBox="0 0 520 58" aria-hidden="true" style="--sketch-tilt:-1.5deg">
             <g class="sketch-arrows">
               <path class="sketch-arrow" d="M 72,50 Q 86,47 104,51"/>
@@ -107,7 +188,6 @@
             <text class="sketch-label sketch-label--node" x="395" y="50" transform="rotate(1 395 50)">Discord channels</text>
             <text class="sketch-label sketch-label--node" x="132" y="10" transform="rotate(1.3 132 18)">OpenAI</text>
           </svg>
-          
           <div class="photo-cluster">
             <figure>
               <button class="taped-photo" style="--photo-tilt:-3deg" data-full="assets/email-sorter-workflow.png" data-caption="the workflow published on n8n">
@@ -149,7 +229,6 @@
             <text class="sketch-label sketch-label--node" x="595" y="50" transform="rotate(0.8 595 50)">car reacts</text>
             <text class="sketch-label sketch-label--node" x="490" y="10" transform="rotate(1.4 490 18)">ultrasonic</text>
           </svg>
-        
           <div class="photo-cluster">
             <figure>
               <button class="taped-photo" data-full="assets/self-driving-car.png" data-caption="the car — duct tape is a valid engineering material">
@@ -161,20 +240,10 @@
           <img class="entry-sticker" src="assets/doodles/star.png" alt="" aria-hidden="true" loading="lazy" decoding="async">
         </article>
 
-        <article class="journal-entry reveal-entry" id="hk">
-          <span class="wear-smudge" style="top:12px;right:18px;--smudge-tilt:8deg;width:48px;height:20px" aria-hidden="true"></span>
-          <p class="entry-meta">entry #06 · semester 4 · spring 2026 · probably my most meaningful project</p>
-          <h3 class="entry-title">Hamara Kisaan (app + web)</h3>
-          <p class="entry-note">very proud of this one</p>
-          <p class="journal-line"><span class="lbl">why →</span> Farmers in Pakistan rely on govt SMS system to get updates about weather, crop info etc with no system based on WiFi or internet</p>
-          <p class="journal-line"><span class="lbl">problem →</span> Crops disease detection, weather updates and advisories, relevant news and information isn't accessible to them</p>
-          <p class="journal-line"><span class="lbl">build →</span> Urdu-first agriculture platform: TensorFlow disease detection, weather API, news API, Flask backend, React frontend. App portal for farmers, web portal for admins</p>
-          <p class="journal-line"><span class="lbl">challenge →</span> Training a TensorFlow model on limited local data. Limited APIs available for Pakistan relevant news, weather and crop info. SMS integration within app.</p>
-          <p class="journal-line"><span class="lbl">learned →</span> First full-stack project - learnt APIs, React, TensorFlow, Flask server and so much more.</p>
-          
-          <div class="tech-scribble"><span>TensorFlow</span><span>Flask</span><span>React</span><span>MySQL</span></div>
-          <a class="entry-link" href="https://github.com/laraib-b/Hamara-Kisaan" target="_blank" rel="noopener noreferrer">→ github repo</a>
-        </article>
+        <header class="journal-chapter">
+          <h3 class="journal-chapter-title">earlier builds</h3>
+          <p class="journal-chapter-copy">software experiments that taught me how to ship things</p>
+        </header>
 
         <article class="journal-entry reveal-entry" id="bd">
           <p class="entry-meta">entry #02 · spring 2025 </p>
@@ -184,20 +253,8 @@
           <p class="journal-line"><span class="lbl">problem →</span> Batch download assignments across multiple Classroom tabs without clicking 50 times.</p>
           <p class="journal-line"><span class="lbl">build →</span> Chrome extension: scans DOM, batch-downloads SELECTED Classroom files.</p>
           <p class="journal-line"><span class="lbl">challenge →</span> DOM scanning across dynamic Google pages. Chrome extension permissions.</p>
-          
           <div class="tech-scribble"><span>Chrome API</span><span>JavaScript</span><span>DOM scripting</span></div>
           <a class="entry-link" href="https://github.com/laraib-b/Bulk-File-Downloader-for-Google-Classroom" target="_blank" rel="noopener noreferrer">→ github repo</a>
-        </article>
-
-        <article class="journal-entry reveal-entry" id="ih">
-          <p class="entry-meta">entry #04 · winter 2025 · data &amp; analytics</p>
-          <h3 class="entry-title">InstaHealth Dashboard</h3>
-          <p class="journal-line"><span class="lbl">why →</span> Was curious how to visualize data analytics using sql, python and front end.</p>
-          <p class="journal-line"><span class="lbl">build →</span> Flask/MySQL analytics dashboard with charts, SQL execution, filtering, EDA views.</p>
-          <p class="journal-line"><span class="lbl">data →</span> Took raw Instagram Usage Data (unormalized) and built DB in SQL.</p>
-          <p class="journal-line"><span class="lbl">EDA →</span> Built EDA views in python and then used them to build a dashboard in flask.</p>
-          
-          <div class="tech-scribble"><span>Flask</span><span>MySQL</span><span>EDA</span><span>charts</span></div>
         </article>
 
         <article class="journal-entry reveal-entry" id="fc">
@@ -219,7 +276,7 @@
         </article>
       </section>
 
-      <p class="page-scribble">— end of build log — flip back to the map anytime —</p>
+      <p class="page-scribble">— end of research log — flip back to the map anytime —</p>
 
       <section class="spread contact" id="contact">
         <span class="wear-fold" aria-hidden="true"></span>
