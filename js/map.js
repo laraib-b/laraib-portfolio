@@ -7,8 +7,8 @@ function svgEl(tag, attrs) {
 }
 
 function nodeCollisionRadius(node) {
-  if (node.type === 'project') return 34 + node.label.length * 3.2;
-  return 20 + node.label.length * 2.8;
+  if (node.type === 'project') return 24 + Math.min(node.label.length, 14) * 1.7;
+  return 15 + Math.min(node.label.length, 14) * 1.7;
 }
 
 function nodeVisualBox(node) {
@@ -20,7 +20,7 @@ function nodeVisualBox(node) {
 }
 
 function fitMapViewBox(svg, nodes) {
-  var pad = 20;
+  var pad = 30;
   var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   nodes.forEach(function (node) {
     var box = nodeVisualBox(node);
@@ -32,71 +32,15 @@ function fitMapViewBox(svg, nodes) {
   svg.setAttribute('viewBox', [minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2].join(' '));
 }
 
-function layoutGraph() {
-  var nodes = Object.keys(MAP_META).map(function (id) {
-    var meta = MAP_META[id];
-    var pos = MAP_LAYOUT[id];
-    return {
-      id: id, label: meta.label, type: meta.type, jump: meta.jump, note: meta.note,
-      x: pos.x, y: pos.y,
-      r: nodeCollisionRadius({ type: meta.type, label: meta.label })
-    };
-  });
-  var nodeById = {};
-  nodes.forEach(function (n) { nodeById[n.id] = n; });
-
-  PROJECT_IDS.forEach(function (id) {
-    var node = nodeById[id];
-    node.fx = node.x;
-    node.fy = node.y;
-  });
-
-  for (var tick = 0; tick < 72; tick++) {
-    for (var i = 0; i < nodes.length; i++) {
-      for (var j = i + 1; j < nodes.length; j++) {
-        var a = nodes[i];
-        var b = nodes[j];
-        var dx = b.x - a.x;
-        var dy = b.y - a.y;
-        var dist = Math.sqrt(dx * dx + dy * dy) || 0.001;
-        var overlap = (a.r + b.r) - dist;
-        if (overlap <= 0) continue;
-        var ux = dx / dist;
-        var uy = dy / dist;
-        if (a.fx != null && b.fx != null) continue;
-        if (a.fx != null) {
-          b.x += ux * overlap;
-          b.y += uy * overlap;
-        } else if (b.fx != null) {
-          a.x -= ux * overlap;
-          a.y -= uy * overlap;
-        } else {
-          a.x -= ux * overlap * 0.5;
-          a.y -= uy * overlap * 0.5;
-          b.x += ux * overlap * 0.5;
-          b.y += uy * overlap * 0.5;
-        }
-      }
-    }
-  }
-
-  PROJECT_IDS.forEach(function (id) {
-    var node = nodeById[id];
-    var pos = MAP_LAYOUT[id];
-    node.x = pos.x;
-    node.y = pos.y;
-    delete node.fx;
-    delete node.fy;
-  });
-
-  return { nodes: nodes };
+function clearGroup(group) {
+  while (group.firstChild) group.removeChild(group.firstChild);
 }
 
 function nodeAnchor(node) {
   return { x: node.x, y: node.y + (node.type === 'project' ? 2 : 4) };
 }
 
-function wavyPath(x1, y1, x2, y2, seed) {
+function wavyPath(x1, y1, x2, y2, side) {
   var mx = (x1 + x2) / 2;
   var my = (y1 + y2) / 2;
   var dx = x2 - x1;
@@ -104,33 +48,135 @@ function wavyPath(x1, y1, x2, y2, seed) {
   var len = Math.sqrt(dx * dx + dy * dy) || 1;
   var nx = -dy / len;
   var ny = dx / len;
-  var wobble = ((seed % 5) - 2) * 8 + (len > 200 ? 12 : 6);
-  var cx = mx + nx * wobble;
-  var cy = my + ny * wobble;
-  return 'M' + x1 + ',' + y1 + ' Q' + cx + ',' + cy + ' ' + x2 + ',' + y2;
+  var sign = side == null ? 1 : side;
+  var wobble = (len > 200 ? 7 : 4) * sign;
+  return 'M' + x1 + ',' + y1 + ' Q' + (mx + nx * wobble) + ',' + (my + ny * wobble) + ' ' + x2 + ',' + y2;
 }
 
-function drawSketchMap() {
+function chooseCurveSides(nodesById, edges) {
+  var sides = {};
+  edges.forEach(function (pair, index) {
+    var a = nodesById[pair[0]];
+    var b = nodesById[pair[1]];
+    if (!a || !b) return;
+    var dx = b.x - a.x;
+    var dy = b.y - a.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var nx = -dy / len;
+    var ny = dx / len;
+    var bestSign = 1;
+    var bestScore = Infinity;
+    [-1, 1].forEach(function (sign) {
+      var amp = len > 180 ? 9 : 5;
+      var mx = (a.x + b.x) / 2 + nx * amp * sign;
+      var my = (a.y + b.y) / 2 + ny * amp * sign;
+      var score = 0;
+      Object.keys(nodesById).forEach(function (id) {
+        if (id === pair[0] || id === pair[1]) return;
+        var n = nodesById[id];
+        var ddx = n.x - mx;
+        var ddy = n.y - my;
+        var dd = Math.sqrt(ddx * ddx + ddy * ddy) || 0.001;
+        if (dd < n.r + 12) score += (n.r + 12 - dd) * 6;
+        score += 24 / dd;
+      });
+      if (score < bestScore) {
+        bestScore = score;
+        bestSign = sign;
+      }
+    });
+    sides[pair[0] + '|' + pair[1]] = bestSign;
+  });
+  return sides;
+}
+
+function polishPositions(nodes, hubId) {
+  var ids = nodes.map(function (n) { return n.id; });
+  var byId = {};
+  nodes.forEach(function (n) { byId[n.id] = n; });
+
+  var pinned = {};
+  if (hubId && byId[hubId]) {
+    pinned[hubId] = { x: byId[hubId].x, y: byId[hubId].y };
+  }
+  nodes.forEach(function (n) {
+    if (n.type === 'project') pinned[n.id] = { x: n.x, y: n.y };
+  });
+
+  var tick, p, q, n1, n2, dx, dy, d, overlap, ux, uy;
+  for (tick = 0; tick < 28; tick++) {
+    for (p = 0; p < ids.length; p++) {
+      for (q = p + 1; q < ids.length; q++) {
+        n1 = byId[ids[p]];
+        n2 = byId[ids[q]];
+        dx = n2.x - n1.x;
+        dy = n2.y - n1.y;
+        d = Math.sqrt(dx * dx + dy * dy) || 0.001;
+        overlap = (n1.r + n2.r + 8) - d;
+        if (overlap <= 0) continue;
+        ux = dx / d;
+        uy = dy / d;
+        if (pinned[n1.id] && pinned[n2.id]) continue;
+        if (pinned[n1.id]) {
+          n2.x += ux * overlap;
+          n2.y += uy * overlap;
+        } else if (pinned[n2.id]) {
+          n1.x -= ux * overlap;
+          n1.y -= uy * overlap;
+        } else {
+          n1.x -= ux * overlap * 0.5;
+          n1.y -= uy * overlap * 0.5;
+          n2.x += ux * overlap * 0.5;
+          n2.y += uy * overlap * 0.5;
+        }
+      }
+    }
+    Object.keys(pinned).forEach(function (id) {
+      byId[id].x = pinned[id].x;
+      byId[id].y = pinned[id].y;
+    });
+  }
+}
+
+function buildNodesFromPositions(positions) {
+  return Object.keys(MAP_META).map(function (id) {
+    var meta = MAP_META[id];
+    var pos = positions[id] || { x: 0, y: 0 };
+    return {
+      id: id,
+      label: meta.label,
+      type: meta.type,
+      jump: meta.jump,
+      note: meta.note,
+      x: pos.x,
+      y: pos.y,
+      r: nodeCollisionRadius({ type: meta.type, label: meta.label })
+    };
+  });
+}
+
+function renderSketchMap(nodes) {
   var mapSvg = document.querySelector('.map-svg');
   var linksGroup = document.getElementById('map-links');
   var nodesGroup = document.getElementById('map-nodes');
   if (!mapSvg || !linksGroup || !nodesGroup) return;
 
-  var graph = layoutGraph();
-  var nodes = graph.nodes;
+  clearGroup(linksGroup);
+  clearGroup(nodesGroup);
   fitMapViewBox(mapSvg, nodes);
 
   var nodeById = {};
   nodes.forEach(function (n) { nodeById[n.id] = n; });
+  var curveSides = chooseCurveSides(nodeById, MAP_LINKS);
 
-  MAP_LINKS.forEach(function (pair, i) {
+  MAP_LINKS.forEach(function (pair) {
     var a = nodeById[pair[0]];
     var b = nodeById[pair[1]];
     if (!a || !b) return;
     var pa = nodeAnchor(a);
     var pb = nodeAnchor(b);
     var path = svgEl('path', {
-      d: wavyPath(pa.x, pa.y, pb.x, pb.y, i * 7 + pair[0].length),
+      d: wavyPath(pa.x, pa.y, pb.x, pb.y, curveSides[pair[0] + '|' + pair[1]]),
       class: 'map-path'
     });
     linksGroup.appendChild(path);
@@ -174,4 +220,60 @@ function drawSketchMap() {
 
     nodesGroup.appendChild(g);
   });
+}
+
+function getLayoutEngine() {
+  if (window.MapLayout && typeof window.MapLayout.computeMapLayout === 'function') {
+    return window.MapLayout;
+  }
+  if (window.MapLayout && window.MapLayout.default && typeof window.MapLayout.default.computeMapLayout === 'function') {
+    return window.MapLayout.default;
+  }
+  return null;
+}
+
+function drawSketchMap() {
+  var engine = getLayoutEngine();
+  if (!engine) {
+    console.error('MapLayout bundle missing. Run: npm run build:map');
+    return Promise.resolve();
+  }
+
+  return engine
+    .computeMapLayout({
+      MAP_META: MAP_META,
+      MAP_LINKS: MAP_LINKS,
+      MAP_W: typeof MAP_W === 'number' ? MAP_W : 1000,
+      MAP_H: typeof MAP_H === 'number' ? MAP_H : 600
+    })
+    .then(function (result) {
+      var nodes = buildNodesFromPositions(result.positions);
+      polishPositions(nodes, result.hubId || 'python');
+      renderSketchMap(nodes);
+      return result;
+    })
+    .catch(function (err) {
+      console.error('Map layout failed', err);
+    });
+}
+
+var mapResizeTimer = null;
+function scheduleMapRelayout() {
+  if (mapResizeTimer) clearTimeout(mapResizeTimer);
+  mapResizeTimer = setTimeout(function () {
+    var mapSvg = document.querySelector('.map-svg');
+    var wasDrawn = mapSvg && mapSvg.classList.contains('map-drawn');
+    drawSketchMap().then(function () {
+      if (mapSvg && wasDrawn) {
+        mapSvg.classList.add('map-drawn', 'map-in-view', 'is-visible');
+        mapSvg.querySelectorAll('.map-path').forEach(function (path) {
+          path.style.strokeDashoffset = '0';
+        });
+      }
+    });
+  }, 180);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', scheduleMapRelayout);
 }
