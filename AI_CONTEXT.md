@@ -133,12 +133,17 @@ reintroduce hardcoded `MAP_LAYOUT` coordinates.
 Map pipeline:
 1. `map-config.js` — node/edge data (`MAP_META`, `MAP_LINKS`)
 2. `map-layout-source.mjs` → bundle:
-   - Graphology graph + Louvain communities + connected components
-   - Seed positions from reference-inspired cluster seats
-   - Cytoscape.js **headless** fCoSE (`quality: proof`, Python fixed at center)
-   - Returns positions only (Cytoscape is NOT the on-page renderer)
-3. `map.js` — custom SVG sketch render (stars, skill dots, wavy paths, polish)
-4. No cluster cloud shapes; proximity-only grouping; notebook aesthetic kept
+   - Graphology: graph, Louvain communities (seeded RNG), connected components,
+     project–skill Jaccard similarity, skill degree centrality
+   - Community-based compact seeds (similar projects share seats)
+   - Cytoscape.js **headless** fCoSE for positioning / repulsion / packing
+   - Python has a soft central preference (no fixedNodeConstraint)
+   - Label-aware node dimensions + post-fCoSE AABB / min-distance passes
+   - Returns marker-anchored positions (custom SVG remains the renderer)
+3. `map.js` — SVG sketch render only (stars, skill dots, wavy edges, curve
+   routing). `polishPositions()` removed; layout owns collision handling.
+   Layout result is cached so resize does not reshuffle nodes.
+4. No cluster cloud shapes; notebook aesthetic kept
 
 Rebuild after layout-engine edits: `npm run build:map`.
 
@@ -390,6 +395,23 @@ URL and commit after publication. Do not use destructive commands such as
   profile-readme draft, and other workspace clutter.
 - Publishing includes broader data identity content, Graphology/fCoSE map
   pipeline, and committed `js/map-layout.bundle.js`.
+
+### 2026-12-10 — Layout engine refactor (Graphology analysis + fCoSE)
+
+- User ask: refactor positioning to Cytoscape fCoSE; keep notebook SVG look;
+  natural clusters; label-aware collisions; clean edge routing; stable resize.
+- `js/map-layout-source.mjs`: Graphology communities/similarity/centrality +
+  fCoSE layout; soft Python centering; label AABB separation; no artificial
+  project–project edges.
+- `js/map.js`: removed competing `polishPositions()`; label-box metrics for
+  viewBox + curve scoring; cached layout on resize.
+- Build: `npm run build` → `js/map-layout.bundle.js` (~1.6mb with Cytoscape).
+- Aesthetic unchanged (no cloud backgrounds / Cytoscape chrome).
+
+### 2026-12-10 — Map spacing / overlap fix (elliptical constellation)
+
+- Temporary deterministic elliptical ring (no fCoSE). Superseded by the fCoSE
+  refactor above.
 
 ### 2026-12-10 — Graphology + Cytoscape fCoSE map layout
 

@@ -6,21 +6,78 @@ function svgEl(tag, attrs) {
   return el;
 }
 
+var MEASURE_CANVAS = null;
+
+function measureLabelWidth(label, font, fallbackCharW) {
+  var text = label || '';
+  if (typeof document !== 'undefined') {
+    try {
+      if (!MEASURE_CANVAS) MEASURE_CANVAS = document.createElement('canvas');
+      var ctx = MEASURE_CANVAS.getContext('2d');
+      if (ctx) {
+        ctx.font = font;
+        var w = ctx.measureText(text).width;
+        if (w > 0) return w;
+      }
+    } catch (err) {
+      /* fall through */
+    }
+  }
+  return Math.max(text.length, 1) * fallbackCharW;
+}
+
+/**
+ * Marker-anchored visual footprint matching renderSketchMap geometry.
+ * Projects: star at (0,0), label at y=24. Skills: label at y=-10, dot at y=4.
+ */
+function nodeMetrics(node) {
+  if (node.type === 'project') {
+    var pw = measureLabelWidth(node.label, '700 19px "Patrick Hand", cursive', 9.2);
+    var boxW = Math.max(36, pw + 10);
+    return {
+      markerR: 16,
+      box: { l: -boxW / 2, r: boxW / 2, t: -20, b: 36 },
+      label: { l: -boxW / 2, r: boxW / 2, t: 12, b: 34 }
+    };
+  }
+  var sw = measureLabelWidth(node.label, '700 18px Gaegu, cursive', 8.4);
+  var skillW = Math.max(28, sw + 8);
+  return {
+    markerR: 8,
+    box: { l: -skillW / 2, r: skillW / 2, t: -28, b: 14 },
+    label: { l: -skillW / 2, r: skillW / 2, t: -26, b: -8 }
+  };
+}
+
 function nodeCollisionRadius(node) {
-  if (node.type === 'project') return 24 + Math.min(node.label.length, 14) * 1.7;
-  return 15 + Math.min(node.label.length, 14) * 1.7;
+  var m = nodeMetrics(node);
+  var bw = m.box.r - m.box.l;
+  var bh = m.box.b - m.box.t;
+  return Math.max(m.markerR + 4, Math.sqrt(bw * bw + bh * bh) / 4);
 }
 
 function nodeVisualBox(node) {
-  var hw = node.type === 'project' ? node.label.length * 3.8 : node.label.length * 3.2;
-  if (node.type === 'project') {
-    return { l: node.x - hw, r: node.x + hw, t: node.y - 24, b: node.y + 34 };
-  }
-  return { l: node.x - hw, r: node.x + hw, t: node.y - 28, b: node.y + 14 };
+  var m = nodeMetrics(node);
+  return {
+    l: node.x + m.box.l,
+    r: node.x + m.box.r,
+    t: node.y + m.box.t,
+    b: node.y + m.box.b
+  };
+}
+
+function absoluteLabelBox(node) {
+  var m = nodeMetrics(node);
+  return {
+    l: node.x + m.label.l,
+    r: node.x + m.label.r,
+    t: node.y + m.label.t,
+    b: node.y + m.label.b
+  };
 }
 
 function fitMapViewBox(svg, nodes) {
-  var pad = 30;
+  var pad = 28;
   var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   nodes.forEach(function (node) {
     var box = nodeVisualBox(node);
@@ -40,7 +97,15 @@ function nodeAnchor(node) {
   return { x: node.x, y: node.y + (node.type === 'project' ? 2 : 4) };
 }
 
-function wavyPath(x1, y1, x2, y2, side) {
+function pointOnQuad(x1, y1, cx, cy, x2, y2, t) {
+  var u = 1 - t;
+  return {
+    x: u * u * x1 + 2 * u * t * cx + t * t * x2,
+    y: u * u * y1 + 2 * u * t * cy + t * t * y2
+  };
+}
+
+function wavyPath(x1, y1, x2, y2, side, amp) {
   var mx = (x1 + x2) / 2;
   var my = (y1 + y2) / 2;
   var dx = x2 - x1;
@@ -49,109 +114,149 @@ function wavyPath(x1, y1, x2, y2, side) {
   var nx = -dy / len;
   var ny = dx / len;
   var sign = side == null ? 1 : side;
-  var wobble = (len > 200 ? 7 : 4) * sign;
+  var wobble = (amp != null ? amp : (len > 160 ? 8 : 5)) * sign;
   return 'M' + x1 + ',' + y1 + ' Q' + (mx + nx * wobble) + ',' + (my + ny * wobble) + ' ' + x2 + ',' + y2;
 }
 
-function chooseCurveSides(nodesById, edges) {
-  var sides = {};
-  edges.forEach(function (pair, index) {
+function curveControl(a, b, sign, amp) {
+  var dx = b.x - a.x;
+  var dy = b.y - a.y;
+  var len = Math.sqrt(dx * dx + dy * dy) || 1;
+  var nx = -dy / len;
+  var ny = dx / len;
+  return {
+    x: (a.x + b.x) / 2 + nx * amp * sign,
+    y: (a.y + b.y) / 2 + ny * amp * sign,
+    len: len
+  };
+}
+
+function pointHitsBox(pt, box, pad) {
+  return pt.x >= box.l - pad && pt.x <= box.r + pad && pt.y >= box.t - pad && pt.y <= box.b + pad;
+}
+
+function scoreCurveAgainstNodes(aId, bId, ctrl, nodesById) {
+  var a = nodesById[aId];
+  var b = nodesById[bId];
+  var score = 0;
+  var samples = [0.18, 0.32, 0.5, 0.68, 0.82];
+  Object.keys(nodesById).forEach(function (id) {
+    if (id === aId || id === bId) return;
+    var n = nodesById[id];
+    var box = nodeVisualBox(n);
+    var label = absoluteLabelBox(n);
+    var minD = Infinity;
+    samples.forEach(function (t) {
+      var pt = pointOnQuad(a.x, a.y, ctrl.x, ctrl.y, b.x, b.y, t);
+      if (pointHitsBox(pt, box, 2) || pointHitsBox(pt, label, 2)) {
+        score += 55;
+      }
+      var dd = Math.hypot(pt.x - n.x, pt.y - n.y);
+      if (dd < minD) minD = dd;
+    });
+    var clear = (n.r || 20) + 10;
+    if (minD < clear) score += (clear - minD) * 8;
+    score += 14 / Math.max(minD, 1);
+  });
+  /* Prefer shorter, calmer bends. */
+  score += ctrl.len * 0.01 + Math.abs(ctrl.x - (a.x + b.x) / 2) * 0.02;
+  return score;
+}
+
+function segmentsCross(a1, a2, b1, b2) {
+  function cross(p, q, r) {
+    return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  }
+  var d1 = cross(a1, a2, b1);
+  var d2 = cross(a1, a2, b2);
+  var d3 = cross(b1, b2, a1);
+  var d4 = cross(b1, b2, a2);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+    return true;
+  }
+  return false;
+}
+
+function chooseCurveRoutes(nodesById, edges) {
+  var routes = {};
+  var order = edges.slice().sort(function (p1, p2) {
+    var a1 = nodesById[p1[0]];
+    var b1 = nodesById[p1[1]];
+    var a2 = nodesById[p2[0]];
+    var b2 = nodesById[p2[1]];
+    var l1 = a1 && b1 ? Math.hypot(b1.x - a1.x, b1.y - a1.y) : 0;
+    var l2 = a2 && b2 ? Math.hypot(b2.x - a2.x, b2.y - a2.y) : 0;
+    return l1 - l2;
+  });
+
+  order.forEach(function (pair) {
     var a = nodesById[pair[0]];
     var b = nodesById[pair[1]];
     if (!a || !b) return;
-    var dx = b.x - a.x;
-    var dy = b.y - a.y;
-    var len = Math.sqrt(dx * dx + dy * dy) || 1;
-    var nx = -dy / len;
-    var ny = dx / len;
-    var bestSign = 1;
-    var bestScore = Infinity;
+    var len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    var amps = [4, 8, 12, 18, 24, 32];
+    var best = { sign: 1, amp: len > 140 ? 10 : 6, score: Infinity };
+
     [-1, 1].forEach(function (sign) {
-      var amp = len > 180 ? 9 : 5;
-      var mx = (a.x + b.x) / 2 + nx * amp * sign;
-      var my = (a.y + b.y) / 2 + ny * amp * sign;
-      var score = 0;
-      Object.keys(nodesById).forEach(function (id) {
-        if (id === pair[0] || id === pair[1]) return;
-        var n = nodesById[id];
-        var ddx = n.x - mx;
-        var ddy = n.y - my;
-        var dd = Math.sqrt(ddx * ddx + ddy * ddy) || 0.001;
-        if (dd < n.r + 12) score += (n.r + 12 - dd) * 6;
-        score += 24 / dd;
-      });
-      if (score < bestScore) {
-        bestScore = score;
-        bestSign = sign;
-      }
-    });
-    sides[pair[0] + '|' + pair[1]] = bestSign;
-  });
-  return sides;
-}
+      amps.forEach(function (amp) {
+        var ctrl = curveControl(a, b, sign, amp);
+        var score = scoreCurveAgainstNodes(pair[0], pair[1], ctrl, nodesById);
 
-function polishPositions(nodes, hubId) {
-  var ids = nodes.map(function (n) { return n.id; });
-  var byId = {};
-  nodes.forEach(function (n) { byId[n.id] = n; });
+        Object.keys(routes).forEach(function (key) {
+          var other = routes[key];
+          var oa = nodesById[other.a];
+          var ob = nodesById[other.b];
+          if (!oa || !ob) return;
+          if (other.a === pair[0] || other.a === pair[1] || other.b === pair[0] || other.b === pair[1]) {
+            return;
+          }
+          var oc = curveControl(oa, ob, other.sign, other.amp);
+          var samples = [0.28, 0.5, 0.72];
+          samples.forEach(function (t) {
+            var p1 = pointOnQuad(a.x, a.y, ctrl.x, ctrl.y, b.x, b.y, t - 0.1);
+            var p2 = pointOnQuad(a.x, a.y, ctrl.x, ctrl.y, b.x, b.y, t + 0.1);
+            var q1 = pointOnQuad(oa.x, oa.y, oc.x, oc.y, ob.x, ob.y, t - 0.1);
+            var q2 = pointOnQuad(oa.x, oa.y, oc.x, oc.y, ob.x, ob.y, t + 0.1);
+            if (segmentsCross(p1, p2, q1, q2)) score += 36;
+          });
+          var midA = pointOnQuad(a.x, a.y, ctrl.x, ctrl.y, b.x, b.y, 0.5);
+          var midB = pointOnQuad(oa.x, oa.y, oc.x, oc.y, ob.x, ob.y, 0.5);
+          var md = Math.hypot(midA.x - midB.x, midA.y - midB.y) || 0.001;
+          if (md < 14) score += (14 - md) * 3;
+        });
 
-  var pinned = {};
-  if (hubId && byId[hubId]) {
-    pinned[hubId] = { x: byId[hubId].x, y: byId[hubId].y };
-  }
-  nodes.forEach(function (n) {
-    if (n.type === 'project') pinned[n.id] = { x: n.x, y: n.y };
-  });
-
-  var tick, p, q, n1, n2, dx, dy, d, overlap, ux, uy;
-  for (tick = 0; tick < 28; tick++) {
-    for (p = 0; p < ids.length; p++) {
-      for (q = p + 1; q < ids.length; q++) {
-        n1 = byId[ids[p]];
-        n2 = byId[ids[q]];
-        dx = n2.x - n1.x;
-        dy = n2.y - n1.y;
-        d = Math.sqrt(dx * dx + dy * dy) || 0.001;
-        overlap = (n1.r + n2.r + 8) - d;
-        if (overlap <= 0) continue;
-        ux = dx / d;
-        uy = dy / d;
-        if (pinned[n1.id] && pinned[n2.id]) continue;
-        if (pinned[n1.id]) {
-          n2.x += ux * overlap;
-          n2.y += uy * overlap;
-        } else if (pinned[n2.id]) {
-          n1.x -= ux * overlap;
-          n1.y -= uy * overlap;
-        } else {
-          n1.x -= ux * overlap * 0.5;
-          n1.y -= uy * overlap * 0.5;
-          n2.x += ux * overlap * 0.5;
-          n2.y += uy * overlap * 0.5;
+        if (score < best.score) {
+          best = { sign: sign, amp: amp, score: score };
         }
-      }
-    }
-    Object.keys(pinned).forEach(function (id) {
-      byId[id].x = pinned[id].x;
-      byId[id].y = pinned[id].y;
+      });
     });
-  }
+
+    routes[pair[0] + '|' + pair[1]] = {
+      a: pair[0],
+      b: pair[1],
+      sign: best.sign,
+      amp: best.amp
+    };
+  });
+
+  return routes;
 }
 
 function buildNodesFromPositions(positions) {
   return Object.keys(MAP_META).map(function (id) {
     var meta = MAP_META[id];
     var pos = positions[id] || { x: 0, y: 0 };
-    return {
+    var node = {
       id: id,
       label: meta.label,
       type: meta.type,
       jump: meta.jump,
       note: meta.note,
       x: pos.x,
-      y: pos.y,
-      r: nodeCollisionRadius({ type: meta.type, label: meta.label })
+      y: pos.y
     };
+    node.r = nodeCollisionRadius(node);
+    return node;
   });
 }
 
@@ -167,16 +272,18 @@ function renderSketchMap(nodes) {
 
   var nodeById = {};
   nodes.forEach(function (n) { nodeById[n.id] = n; });
-  var curveSides = chooseCurveSides(nodeById, MAP_LINKS);
+  var curveRoutes = chooseCurveRoutes(nodeById, MAP_LINKS);
 
+  /* Edges first so they stay behind nodes. */
   MAP_LINKS.forEach(function (pair) {
     var a = nodeById[pair[0]];
     var b = nodeById[pair[1]];
     if (!a || !b) return;
     var pa = nodeAnchor(a);
     var pb = nodeAnchor(b);
+    var route = curveRoutes[pair[0] + '|' + pair[1]] || { sign: 1, amp: 6 };
     var path = svgEl('path', {
-      d: wavyPath(pa.x, pa.y, pb.x, pb.y, curveSides[pair[0] + '|' + pair[1]]),
+      d: wavyPath(pa.x, pa.y, pb.x, pb.y, route.sign, route.amp),
       class: 'map-path'
     });
     linksGroup.appendChild(path);
@@ -232,14 +339,25 @@ function getLayoutEngine() {
   return null;
 }
 
-function drawSketchMap() {
+/* Cache layout so resize does not reshuffle nodes. */
+var cachedMapNodes = null;
+var layoutInFlight = null;
+
+function drawSketchMap(forceRelayout) {
+  if (!forceRelayout && cachedMapNodes) {
+    renderSketchMap(cachedMapNodes);
+    return Promise.resolve({ positions: null, cached: true });
+  }
+
   var engine = getLayoutEngine();
   if (!engine) {
     console.error('MapLayout bundle missing. Run: npm run build:map');
     return Promise.resolve();
   }
 
-  return engine
+  if (layoutInFlight) return layoutInFlight;
+
+  layoutInFlight = engine
     .computeMapLayout({
       MAP_META: MAP_META,
       MAP_LINKS: MAP_LINKS,
@@ -248,13 +366,19 @@ function drawSketchMap() {
     })
     .then(function (result) {
       var nodes = buildNodesFromPositions(result.positions);
-      polishPositions(nodes, result.hubId || 'python');
+      /* Collision / spacing owned by fCoSE + label pass in the layout engine. */
+      cachedMapNodes = nodes;
       renderSketchMap(nodes);
       return result;
     })
     .catch(function (err) {
       console.error('Map layout failed', err);
+    })
+    .finally(function () {
+      layoutInFlight = null;
     });
+
+  return layoutInFlight;
 }
 
 var mapResizeTimer = null;
@@ -263,7 +387,11 @@ function scheduleMapRelayout() {
   mapResizeTimer = setTimeout(function () {
     var mapSvg = document.querySelector('.map-svg');
     var wasDrawn = mapSvg && mapSvg.classList.contains('map-drawn');
-    drawSketchMap().then(function () {
+    /*
+     * Re-render only (same positions). SVG viewBox keeps the map responsive
+     * without re-running fCoSE, which would look like random reshuffling.
+     */
+    drawSketchMap(false).then(function () {
       if (mapSvg && wasDrawn) {
         mapSvg.classList.add('map-drawn', 'map-in-view', 'is-visible');
         mapSvg.querySelectorAll('.map-path').forEach(function (path) {
