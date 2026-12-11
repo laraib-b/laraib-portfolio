@@ -261,6 +261,146 @@ function buildNodesFromPositions(positions) {
   });
 }
 
+/* Live map interaction state (drag keeps edges attached). */
+var mapInteract = {
+  svg: null,
+  nodes: null,
+  nodeById: null,
+  routes: null,
+  pathByEdge: null,
+  elById: null,
+  adj: null,
+  bounds: null,
+  drag: null,
+  suppressClick: false
+};
+
+function buildAdjacency(edges) {
+  var adj = {};
+  edges.forEach(function (pair) {
+    if (!adj[pair[0]]) adj[pair[0]] = [];
+    if (!adj[pair[1]]) adj[pair[1]] = [];
+    adj[pair[0]].push(pair);
+    adj[pair[1]].push(pair);
+  });
+  return adj;
+}
+
+function edgeKey(pair) {
+  return pair[0] + '|' + pair[1];
+}
+
+function clientToSvgPoint(svg, clientX, clientY) {
+  var pt = svg.createSVGPoint();
+  pt.x = clientX;
+  pt.y = clientY;
+  var ctm = svg.getScreenCTM();
+  if (!ctm) return { x: clientX, y: clientY };
+  return pt.matrixTransform(ctm.inverse());
+}
+
+function clampToBounds(x, y, bounds, pad) {
+  if (!bounds) return { x: x, y: y };
+  var p = pad == null ? 24 : pad;
+  return {
+    x: Math.max(bounds.minX + p, Math.min(bounds.maxX - p, x)),
+    y: Math.max(bounds.minY + p, Math.min(bounds.maxY - p, y))
+  };
+}
+
+function refreshEdgePath(pair) {
+  if (!mapInteract.pathByEdge || !mapInteract.nodeById) return;
+  var key = edgeKey(pair);
+  var path = mapInteract.pathByEdge[key];
+  var a = mapInteract.nodeById[pair[0]];
+  var b = mapInteract.nodeById[pair[1]];
+  if (!path || !a || !b) return;
+  var route = (mapInteract.routes && mapInteract.routes[key]) || { sign: 1, amp: 6 };
+  var pa = nodeAnchor(a);
+  var pb = nodeAnchor(b);
+  path.setAttribute('d', wavyPath(pa.x, pa.y, pb.x, pb.y, route.sign, route.amp));
+  path.style.strokeDasharray = 'none';
+  path.style.strokeDashoffset = '0';
+}
+
+function refreshConnectedEdges(nodeId) {
+  var links = mapInteract.adj && mapInteract.adj[nodeId];
+  if (!links) return;
+  links.forEach(refreshEdgePath);
+}
+
+function setNodePosition(node, x, y) {
+  var clamped = clampToBounds(x, y, mapInteract.bounds, 28);
+  node.x = clamped.x;
+  node.y = clamped.y;
+  var el = mapInteract.elById && mapInteract.elById[node.id];
+  if (el) el.setAttribute('transform', 'translate(' + node.x + ',' + node.y + ')');
+  refreshConnectedEdges(node.id);
+}
+
+function endMapDrag(e) {
+  var drag = mapInteract.drag;
+  if (!drag) return;
+  var el = mapInteract.elById && mapInteract.elById[drag.id];
+  if (el) {
+    el.classList.remove('is-dragging');
+    try {
+      if (e && e.pointerId != null) el.releasePointerCapture(e.pointerId);
+    } catch (err) { /* ignore */ }
+  }
+  if (mapInteract.svg) mapInteract.svg.classList.remove('map-dragging');
+  /* Suppress the click that fires after a real drag. */
+  mapInteract.suppressClick = drag.moved;
+  mapInteract.drag = null;
+  if (mapInteract.suppressClick) {
+    setTimeout(function () { mapInteract.suppressClick = false; }, 0);
+  }
+}
+
+function attachNodeDrag(g, node) {
+  g.style.touchAction = 'none';
+  g.addEventListener('pointerdown', function (e) {
+    if (e.button != null && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var svg = mapInteract.svg;
+    if (!svg) return;
+    var pt = clientToSvgPoint(svg, e.clientX, e.clientY);
+    mapInteract.drag = {
+      id: node.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      offsetX: pt.x - node.x,
+      offsetY: pt.y - node.y,
+      moved: false
+    };
+    g.classList.add('is-dragging');
+    svg.classList.add('map-dragging');
+    try { g.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+
+  g.addEventListener('pointermove', function (e) {
+    var drag = mapInteract.drag;
+    if (!drag || drag.id !== node.id) return;
+    var dx = e.clientX - drag.startClientX;
+    var dy = e.clientY - drag.startClientY;
+    if (!drag.moved && (dx * dx + dy * dy) > 16) drag.moved = true;
+    var pt = clientToSvgPoint(mapInteract.svg, e.clientX, e.clientY);
+    setNodePosition(node, pt.x - drag.offsetX, pt.y - drag.offsetY);
+  });
+
+  g.addEventListener('pointerup', endMapDrag);
+  g.addEventListener('pointercancel', endMapDrag);
+  g.addEventListener('lostpointercapture', function () {
+    if (mapInteract.drag && mapInteract.drag.id === node.id) {
+      var el = mapInteract.elById && mapInteract.elById[node.id];
+      if (el) el.classList.remove('is-dragging');
+      if (mapInteract.svg) mapInteract.svg.classList.remove('map-dragging');
+      mapInteract.drag = null;
+    }
+  });
+}
+
 function renderSketchMap(nodes) {
   var mapSvg = document.querySelector('.map-svg');
   var linksGroup = document.getElementById('map-links');
@@ -274,6 +414,21 @@ function renderSketchMap(nodes) {
   var nodeById = {};
   nodes.forEach(function (n) { nodeById[n.id] = n; });
   var curveRoutes = chooseCurveRoutes(nodeById, MAP_LINKS);
+  var pathByEdge = {};
+  var elById = {};
+  var bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  nodes.forEach(function (node) {
+    var box = nodeVisualBox(node);
+    bounds.minX = Math.min(bounds.minX, box.l);
+    bounds.minY = Math.min(bounds.minY, box.t);
+    bounds.maxX = Math.max(bounds.maxX, box.r);
+    bounds.maxY = Math.max(bounds.maxY, box.b);
+  });
+  /* Give drag a little room past the initial constellation bbox. */
+  bounds.minX -= 40;
+  bounds.minY -= 40;
+  bounds.maxX += 40;
+  bounds.maxY += 40;
 
   /* Edges first so they stay behind nodes. */
   MAP_LINKS.forEach(function (pair) {
@@ -288,6 +443,7 @@ function renderSketchMap(nodes) {
       class: 'map-path'
     });
     linksGroup.appendChild(path);
+    pathByEdge[edgeKey(pair)] = path;
   });
 
   linksGroup.querySelectorAll('.map-path').forEach(function (path) {
@@ -298,9 +454,10 @@ function renderSketchMap(nodes) {
 
   nodes.forEach(function (node) {
     var g = svgEl('g', {
-      class: node.type === 'project' ? 'map-node' : 'skill-node',
+      class: (node.type === 'project' ? 'map-node' : 'skill-node') + ' is-draggable',
       transform: 'translate(' + node.x + ',' + node.y + ')'
     });
+    g.setAttribute('data-id', node.id);
 
     if (node.type === 'project') {
       g.setAttribute('tabindex', '0');
@@ -310,7 +467,12 @@ function renderSketchMap(nodes) {
       if (node.note) {
         g.appendChild(svgEl('text', { x: 14, y: -14, class: 'map-hover-note' })).textContent = '\u2190 ' + node.note;
       }
-      g.addEventListener('click', function () {
+      g.addEventListener('click', function (e) {
+        if (mapInteract.suppressClick) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         var target = document.getElementById(node.jump);
         if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
@@ -326,8 +488,20 @@ function renderSketchMap(nodes) {
       g.appendChild(svgEl('circle', { cx: 0, cy: 4, r: 5, class: 'skill-dot' }));
     }
 
+    attachNodeDrag(g, node);
+    elById[node.id] = g;
     nodesGroup.appendChild(g);
   });
+
+  mapInteract.svg = mapSvg;
+  mapInteract.nodes = nodes;
+  mapInteract.nodeById = nodeById;
+  mapInteract.routes = curveRoutes;
+  mapInteract.pathByEdge = pathByEdge;
+  mapInteract.elById = elById;
+  mapInteract.adj = buildAdjacency(MAP_LINKS);
+  mapInteract.bounds = bounds;
+  mapInteract.drag = null;
 }
 
 function getLayoutEngine() {
@@ -344,10 +518,119 @@ function getLayoutEngine() {
 var cachedMapNodes = null;
 var layoutInFlight = null;
 
+function isMapEditMode() {
+  try {
+    return /(?:\?|&)edit=1(?:&|$)/.test(window.location.search);
+  } catch (err) {
+    return false;
+  }
+}
+
+function savedPositionsAreComplete(saved) {
+  if (!saved || typeof saved !== 'object') return false;
+  return Object.keys(MAP_META).every(function (id) {
+    var p = saved[id];
+    return p && typeof p.x === 'number' && typeof p.y === 'number';
+  });
+}
+
+function collectLivePositions() {
+  var positions = {};
+  if (!mapInteract.nodes) return positions;
+  mapInteract.nodes.forEach(function (node) {
+    positions[node.id] = {
+      x: Math.round(node.x * 10) / 10,
+      y: Math.round(node.y * 10) / 10
+    };
+  });
+  return positions;
+}
+
+function buildSavedPositionsFile(positions) {
+  return [
+    '/**',
+    ' * Hand-arranged map layout for all visitors.',
+    ' * Generated from ?edit=1 — replace js/map-saved-positions.js and commit.',
+    ' */',
+    'var MAP_SAVED_POSITIONS = ' + JSON.stringify(positions, null, 2) + ';',
+    ''
+  ].join('\n');
+}
+
+function downloadSavedLayout() {
+  var positions = collectLivePositions();
+  if (!Object.keys(positions).length) {
+    window.alert('Map is not ready yet.');
+    return;
+  }
+  var blob = new Blob([buildSavedPositionsFile(positions)], { type: 'text/javascript;charset=utf-8' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'map-saved-positions.js';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function copySavedLayout() {
+  var positions = collectLivePositions();
+  if (!Object.keys(positions).length) {
+    window.alert('Map is not ready yet.');
+    return;
+  }
+  var text = buildSavedPositionsFile(positions);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () {
+      window.alert('Layout copied. Paste into js/map-saved-positions.js and commit.');
+    }).catch(function () {
+      window.prompt('Copy this into js/map-saved-positions.js:', text);
+    });
+  } else {
+    window.prompt('Copy this into js/map-saved-positions.js:', text);
+  }
+}
+
+function clearSavedLayoutHint() {
+  window.alert(
+    'To revert to the automatic layout: set MAP_SAVED_POSITIONS = null in js/map-saved-positions.js, then commit.'
+  );
+}
+
+function ensureMapEditBar() {
+  if (!isMapEditMode() || document.getElementById('map-edit-bar')) return;
+  var bar = document.createElement('div');
+  bar.id = 'map-edit-bar';
+  bar.innerHTML =
+    '<strong>map edit mode</strong>' +
+    '<span>drag nodes, then save the layout for everyone</span>' +
+    '<button type="button" id="map-edit-download">Download layout</button>' +
+    '<button type="button" id="map-edit-copy">Copy layout</button>' +
+    '<button type="button" id="map-edit-clear-hint">How to reset</button>';
+  document.body.appendChild(bar);
+  document.getElementById('map-edit-download').addEventListener('click', downloadSavedLayout);
+  document.getElementById('map-edit-copy').addEventListener('click', copySavedLayout);
+  document.getElementById('map-edit-clear-hint').addEventListener('click', clearSavedLayoutHint);
+  document.body.classList.add('map-edit-mode');
+}
+
 function drawSketchMap(forceRelayout) {
   if (!forceRelayout && cachedMapNodes) {
     renderSketchMap(cachedMapNodes);
     return Promise.resolve({ positions: null, cached: true });
+  }
+
+  var saved =
+    typeof MAP_SAVED_POSITIONS !== 'undefined' && MAP_SAVED_POSITIONS
+      ? MAP_SAVED_POSITIONS
+      : null;
+
+  if (!forceRelayout && savedPositionsAreComplete(saved)) {
+    var nodes = buildNodesFromPositions(saved);
+    cachedMapNodes = nodes;
+    renderSketchMap(nodes);
+    return Promise.resolve({ positions: saved, cached: false, saved: true });
   }
 
   var engine = getLayoutEngine();
@@ -366,10 +649,10 @@ function drawSketchMap(forceRelayout) {
       MAP_H: typeof MAP_H === 'number' ? MAP_H : 600
     })
     .then(function (result) {
-      var nodes = buildNodesFromPositions(result.positions);
+      var next = buildNodesFromPositions(result.positions);
       /* Collision / spacing owned by fCoSE + label pass in the layout engine. */
-      cachedMapNodes = nodes;
-      renderSketchMap(nodes);
+      cachedMapNodes = next;
+      renderSketchMap(next);
       return result;
     })
     .catch(function (err) {
@@ -405,4 +688,9 @@ function scheduleMapRelayout() {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('resize', scheduleMapRelayout);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', ensureMapEditBar);
+  } else {
+    ensureMapEditBar();
+  }
 }

@@ -40,7 +40,10 @@ var MAP_META = {
   chromeapi: { label: 'Chrome API', type: 'skill' }
 };
 
-/* Node positions are computed dynamically in map.js from MAP_LINKS / MAP_META. */
+/*
+ * Node positions: prefer MAP_SAVED_POSITIONS from map-saved-positions.js
+ * (owner-arranged). Otherwise map.js runs the automatic fCoSE layout.
+ */
 
 var MAP_LINKS = [
   ['sj', 'sql'], ['sj', 'warehouse'],

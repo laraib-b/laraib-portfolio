@@ -113,10 +113,10 @@ stickiness is intentionally disabled under the responsive breakpoint.
 ### Hero / about
 
 - Opening quote: `I move data through systems, analyze what it says, and test models until the problem gets clearer.`
-- Metadata: `data journal · warehousing · quant · ml notes`
+- Metadata: `data journal · ml · analysis · quant · warehousing`
 - Page title: `Laraib Butt | Data Journal`
 - About copy identifies Laraib as a third-year Data Science student at FAST
-  covering data systems/warehousing, quantitative finance, analysis/ML, and
+  covering ML, data analysis, quantitative finance, warehousing, and
   applied builds. Positioning choice **A**: primary label data scientist with
   supporting “systems & experiments” — not a slash-salad of job titles.
 
@@ -161,20 +161,21 @@ pipeline, clock, tag) while keeping the notebook ink look.
 `#projects` is organized into notebook chapters via `.journal-chapter`
 headers (not category cards):
 
-1. **data systems & warehousing**
-   - Stream Joins / MESHJOIN (`sj`)
-2. **quantitative finance**
-   - Portfolio Labs (`spl`) — combined Smart + Robust portfolio labs with two repo links
-3. **analysis & machine learning**
+1. **machine learning**
    - Credit Card Fraud Detection (`fd`)
    - Breast Cancer Logistic Regression (`bclr`)
    - IMDB Sentiment Analysis (`nlp`)
+2. **data analysis**
    - Cycle / Hail Mary (`cycle`) — cozy period tracker (React, FastAPI, Supabase)
-4. **applied systems**
+3. **quantitative finance**
+   - Portfolio Labs (`spl`) — combined Smart + Robust portfolio labs with two repo links
+4. **data systems & warehousing**
+   - Stream Joins / MESHJOIN (`sj`)
+5. **applied systems**
    - Hamara Kisaan (`hk`)
    - AI Email Sorter (`nsort`)
    - Self-Driving Traffic-Aware Car (`sd`)
-5. **earlier builds**
+6. **earlier builds**
    - Classroom Bulk Downloader (`bd`)
    - FAST Cafe Website (`fc`)
 
@@ -211,11 +212,18 @@ Contains global map constants and data:
 - SVG namespace and map dimensions.
 - `PROJECT_IDS`.
 - `MAP_META` for labels, types, jump targets, and optional hover notes.
-- `MAP_LAYOUT` for node coordinates.
 - `MAP_LINKS` for project/skill connections.
 
+### `js/map-saved-positions.js`
+
+Optional owner-arranged layout (`MAP_SAVED_POSITIONS`). When non-null and
+complete, `map.js` skips fCoSE and uses these coordinates for every visitor.
+
+Owner workflow: open `index.html?edit=1`, drag nodes, Download/Copy layout,
+replace `js/map-saved-positions.js`, commit. Set to `null` to restore auto layout.
+
 When adding/removing a project, update the project HTML id, project list,
-metadata, coordinates, and links consistently.
+metadata, links, and regenerate saved positions if used.
 
 ### `js/map.js`
 
@@ -445,7 +453,7 @@ URL and commit after publication. Do not use destructive commands such as
 - Identity shifted to option A: data scientist · systems & experiments.
 - Added Stream Joins (`sj`); merged Smart + Robust Portfolio Labs into one
   entry (`spl`) with dual GitHub links.
-- Chapters reorganized around warehousing, quant, analysis/ML, applied,
+- Chapters ordered ML → data analysis → quant → warehousing → applied,
   earlier builds.
 - Map gained warehouse/SQL/quant/shrinkage skills; doodles made data-themed.
 - ADA/ML project still pending user add-later.
