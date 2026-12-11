@@ -5,11 +5,11 @@ var PROJECT_IDS = ['sj', 'spl', 'fd', 'bclr', 'nlp', 'cycle', 'hk', 'nsort', 'sd
 
 var MAP_META = {
   sj: { label: 'Stream Joins', type: 'project', jump: 'sj', note: 'MESHJOIN on paper → code' },
-  spl: { label: 'Portfolio Labs', type: 'project', jump: 'spl', note: 'smart + robust notebooks' },
+  spl: { label: 'Stock Portfolio Opt.', type: 'project', jump: 'spl', note: 'optimize + stress-test allocations' },
   fd: { label: 'Fraud Detection', type: 'project', jump: 'fd', note: 'imbalanced data lesson' },
   bclr: { label: 'Breast Cancer LR', type: 'project', jump: 'bclr', note: 'interpretable baseline' },
   nlp: { label: 'Sentiment Analysis', type: 'project', jump: 'nlp', note: 'classical NLP still useful' },
-  cycle: { label: 'Cycle', type: 'project', jump: 'cycle', note: 'hail mary — cozy period tracker' },
+  cycle: { label: 'Cycle', type: 'project', jump: 'cycle', note: 'hail mary — app + RAG buddy' },
   hk: { label: 'Hamara Kisaan', type: 'project', jump: 'hk', note: 'probably my most meaningful project' },
   nsort: { label: 'AI Email Sorter', type: 'project', jump: 'nsort', note: 'first n8n project that actually worked' },
   sd: { label: 'Self-Driving Car', type: 'project', jump: 'sd', note: 'my first robotics project' },
@@ -51,7 +51,7 @@ var MAP_LINKS = [
   ['fd', 'sklearn'], ['fd', 'smote'], ['fd', 'pandas'], ['fd', 'seaborn'],
   ['bclr', 'sklearn'], ['bclr', 'pandas'], ['bclr', 'seaborn'],
   ['nlp', 'tfidf'], ['nlp', 'sklearn'], ['nlp', 'pandas'],
-  ['cycle', 'fastapi'], ['cycle', 'react'], ['cycle', 'supabase'],
+  ['cycle', 'fastapi'], ['cycle', 'react'], ['cycle', 'supabase'], ['cycle', 'openai'],
   ['hk', 'tensorflow'], ['hk', 'opencv'], ['hk', 'flask'], ['hk', 'react'],
   ['nsort', 'n8n'], ['nsort', 'openai'],
   ['sd', 'opencv'], ['sd', 'esp32'], ['sd', 'mqtt'],

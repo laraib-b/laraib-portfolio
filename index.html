@@ -104,7 +104,7 @@
           skills and project map
           <svg class="underline-draw" viewBox="0 0 160 8" preserveAspectRatio="none"><path d="M2 5 Q50 1 90 5 T158 3"/></svg>
         </h2>
-        <p class="section-copy"><br>A map of projects and the skills around them — ML, data analysis, quant, warehousing, and the systems in between. Tap a ☆ to jump to that notebook entry.</p>
+        <p class="section-copy"><br>A map of projects and the skills around them — AI/ML, data analysis, quant, warehousing, and the systems in between. Tap a ☆ to jump to that notebook entry.</p>
 
         <svg class="map-svg" viewBox="0 0 1000 600" role="img" aria-label="Skills and project map">
           <g id="map-links"></g>
@@ -157,33 +157,13 @@
         </article>
 
         <header class="journal-chapter">
-          <h3 class="journal-chapter-title">data analysis</h3>
-          <p class="journal-chapter-copy">EDA, product data, and turning mess into something usable</p>
-        </header>
-
-        <article class="journal-entry reveal-entry" id="cycle">
-          <p class="entry-meta">entry · 2026 · product &amp; wellness</p>
-          <h3 class="entry-title">Cycle <span class="entry-aka">(Hail Mary)</span></h3>
-          <p class="entry-note">cozy pixel period tracker</p>
-          <p class="journal-line"><span class="lbl">why →</span> Wanted a personal cycle tracker that felt warm and private — diary check-ins, forecasts, and a gentle health buddy — not a clinical spreadsheet.</p>
-          <p class="journal-line"><span class="lbl">build →</span> Multi-step check-ins, period derivation, next-cycle forecasts, and RAG health Q&amp;A (Buddy) with a cozy pixel UI.</p>
-          <p class="journal-line"><span class="lbl">stack →</span> React/TypeScript frontend, FastAPI backend, Supabase Postgres + pgvector for auth and retrieval.</p>
-          <p class="journal-line"><span class="lbl">learned →</span> Shipping a full product means owning the data model, auth, deploy path, and the tone of every screen — not just the ML bits.</p>
-          <div class="tech-scribble"><span>React</span><span>FastAPI</span><span>Supabase</span><span>RAG</span></div>
-          <div class="entry-links">
-            <a class="entry-link" href="https://cycle-ashy.vercel.app" target="_blank" rel="noopener noreferrer">→ live app</a>
-            <a class="entry-link" href="https://github.com/laraib-b/hailmary" target="_blank" rel="noopener noreferrer">→ github repo</a>
-          </div>
-        </article>
-
-        <header class="journal-chapter">
           <h3 class="journal-chapter-title">quantitative finance</h3>
           <p class="journal-chapter-copy">allocations, estimation risk, and backtests that argue back</p>
         </header>
 
         <article class="journal-entry reveal-entry" id="spl">
           <p class="entry-meta">entry · fall–winter 2026 · portfolio research</p>
-          <h3 class="entry-title">Portfolio Labs</h3>
+          <h3 class="entry-title">Stock Portfolio Optimization</h3>
           <p class="entry-note">two notebooks, one rabbit hole</p>
           <p class="journal-line"><span class="lbl">why →</span> Started with classical optimization, then got suspicious of how fragile those “optimal” weights really are.</p>
           <p class="journal-line"><span class="lbl">smart lab →</span> Equal-weight, min-variance, and max-Sharpe portfolios backtested against a simple SPY baseline.</p>
@@ -203,7 +183,7 @@
 
         <article class="journal-entry reveal-entry" id="sj">
           <p class="entry-meta">entry · winter 2026 · data warehousing</p>
-          <h3 class="entry-title">Stream Joins (MESHJOIN)</h3>
+          <h3 class="entry-title">Stream Joins (in data warehouse)</h3>
           <p class="entry-note">warehouse algorithms, not just SQL quizzes</p>
           <p class="journal-line"><span class="lbl">why →</span> Wanted to understand stream-relation joins the hard way — by reimplementing the papers, not only reading them.</p>
           <p class="journal-line"><span class="lbl">question →</span> How do MESHJOIN and R-MESHJOIN keep a fast stream joined to a slower disk-based relation without pretending memory is infinite?</p>
@@ -215,8 +195,23 @@
 
         <header class="journal-chapter">
           <h3 class="journal-chapter-title">applied systems</h3>
-          <p class="journal-chapter-copy">where models and sensors have to survive the real world</p>
+          <p class="journal-chapter-copy">apps, models, and sensors that have to survive the real world</p>
         </header>
+
+        <article class="journal-entry reveal-entry" id="cycle">
+          <p class="entry-meta">entry · 2026 · mobile app · RAG</p>
+          <h3 class="entry-title">Cycle <span class="entry-aka">(Hail Mary)</span></h3>
+          <p class="entry-note">cozy pixel period tracker</p>
+          <p class="journal-line"><span class="lbl">why →</span> Wanted a personal cycle tracker that felt warm and private — diary check-ins, forecasts, and a gentle health buddy — not a clinical spreadsheet.</p>
+          <p class="journal-line"><span class="lbl">build →</span> Full mobile-web product: multi-step check-ins, period derivation, next-cycle forecasts, and RAG health Q&amp;A (Buddy) with a cozy pixel UI. Some data analysis sits under the forecasts; the core is shipping an AI-backed app.</p>
+          <p class="journal-line"><span class="lbl">stack →</span> React/TypeScript frontend, FastAPI backend, Supabase Postgres + pgvector for auth and retrieval.</p>
+          <p class="journal-line"><span class="lbl">learned →</span> Shipping a full product means owning the data model, auth, deploy path, and the tone of every screen — not just the ML bits.</p>
+          <div class="tech-scribble"><span>React</span><span>FastAPI</span><span>Supabase</span><span>RAG</span><span>pgvector</span></div>
+          <div class="entry-links">
+            <a class="entry-link" href="https://cycle-ashy.vercel.app" target="_blank" rel="noopener noreferrer">→ live app</a>
+            <a class="entry-link" href="https://github.com/laraib-b/hailmary" target="_blank" rel="noopener noreferrer">→ github repo</a>
+          </div>
+        </article>
 
         <article class="journal-entry reveal-entry" id="hk">
           <span class="wear-smudge" style="top:12px;right:18px;--smudge-tilt:8deg;width:48px;height:20px" aria-hidden="true"></span>

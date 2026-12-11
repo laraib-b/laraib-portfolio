@@ -165,17 +165,16 @@ headers (not category cards):
    - Credit Card Fraud Detection (`fd`)
    - Breast Cancer Logistic Regression (`bclr`)
    - IMDB Sentiment Analysis (`nlp`)
-2. **data analysis**
-   - Cycle / Hail Mary (`cycle`) — cozy period tracker (React, FastAPI, Supabase)
-3. **quantitative finance**
-   - Portfolio Labs (`spl`) — combined Smart + Robust portfolio labs with two repo links
-4. **data systems & warehousing**
+2. **quantitative finance**
+   - Stock Portfolio Optimization (`spl`) — Smart + Robust stock portfolio labs with two repo links
+3. **data systems & warehousing**
    - Stream Joins / MESHJOIN (`sj`)
-5. **applied systems**
+4. **applied systems**
+   - Cycle / Hail Mary (`cycle`) — mobile-web app with RAG/AI (forecasts use some data analysis; not an EDA project)
    - Hamara Kisaan (`hk`)
    - AI Email Sorter (`nsort`)
    - Self-Driving Traffic-Aware Car (`sd`)
-6. **earlier builds**
+5. **earlier builds**
    - Classroom Bulk Downloader (`bd`)
    - FAST Cafe Website (`fc`)
 
