@@ -147,10 +147,11 @@ Map pipeline:
 
 Rebuild after layout-engine edits: `npm run build:map`.
 
-Current project ids: `sj`, `spl`, `fd`, `bclr`, `nlp`, `ih`, `hk`, `nsort`,
-`sd`, `bd`, `fc`. Skills include warehousing/SQL (`warehouse`, `sql`), quant
-(`quant`, `shrinkage`, `backtest`), and ML (`sklearn`, `smote`, `tfidf`,
-`python`).
+Current project ids: `sj`, `spl`, `fd`, `bclr`, `nlp`, `cycle`, `hk`, `nsort`,
+`sd`, `bd`, `fc`. Python was removed as a map skill — use libraries instead
+(`numpy`, `pandas`, `seaborn`, `sklearn`, `opencv`, plus existing stack skills).
+Soft layout hub = highest-degree skill (usually `pandas` / `sklearn`), not a
+pinned language node. MySQL and InstaHealth (`ih`) stay off the map.
 
 Background doodles lean data-themed (bar chart, database, table grid, scatter,
 pipeline, clock, tag) while keeping the notebook ink look.
@@ -168,7 +169,7 @@ headers (not category cards):
    - Credit Card Fraud Detection (`fd`)
    - Breast Cancer Logistic Regression (`bclr`)
    - IMDB Sentiment Analysis (`nlp`)
-   - InstaHealth Dashboard (`ih`)
+   - Cycle / Hail Mary (`cycle`) — cozy period tracker (React, FastAPI, Supabase)
 4. **applied systems**
    - Hamara Kisaan (`hk`)
    - AI Email Sorter (`nsort`)
@@ -395,6 +396,17 @@ URL and commit after publication. Do not use destructive commands such as
   profile-readme draft, and other workspace clutter.
 - Publishing includes broader data identity content, Graphology/fCoSE map
   pipeline, and committed `js/map-layout.bundle.js`.
+
+### 2026-12-10 — Constellation composition pass
+
+- User ask: refine composition toward an intentional constellation map — less
+  hub congestion, labels as obstacles, compact satellites, balanced density,
+  semantic adjacency, better edge routing; no theme redesign.
+- Projects on a similarity ring with hub-neighbor balancing + shared-pair
+  adjacency; exclusive skills re-anchored outside projects; shared skills as
+  chord joints; hub aura + label AABB passes; no theme/cloud changes.
+- Python soft-centered (not pinned in fCoSE). Edge routing bends harder to
+  dodge label boxes. Verified via live map.js Chrome screenshots.
 
 ### 2026-12-10 — Layout engine refactor (Graphology analysis + fCoSE)
 

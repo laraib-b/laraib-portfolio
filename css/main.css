@@ -451,9 +451,9 @@ a { color: inherit; text-decoration: none; }
 .map-svg .map-path {
   fill: none;
   stroke: var(--pencil);
-  stroke-width: 1.35;
+  stroke-width: 1.1;
   stroke-linecap: round;
-  opacity: 0.42;
+  opacity: 0.24;
 }
 .map-svg.map-drawn .map-path {
   animation: draw-map-path 2.4s ease forwards;
@@ -494,6 +494,10 @@ a { color: inherit; text-decoration: none; }
   font-family: var(--hand);
   font-size: 19px;
   text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 5px;
+  stroke-linejoin: round;
 }
 .map-svg .skill-dot {
   fill: var(--paper);
@@ -505,6 +509,10 @@ a { color: inherit; text-decoration: none; }
   font-family: var(--doodle);
   font-size: 18px;
   text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 
 .map-hover-note {
@@ -590,6 +598,11 @@ a { color: inherit; text-decoration: none; }
   font-size: 28px;
   margin: 0 0 14px;
   line-height: 1;
+}
+.entry-aka {
+  font-size: 0.72em;
+  font-weight: 400;
+  color: var(--soft-ink);
 }
 .journal-entry:has(.entry-note) .entry-title {
   padding-right: min(210px, 40%);

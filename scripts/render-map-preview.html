@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Map preview</title>
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Patrick+Hand&family=Caveat:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/main.css">
+  <style>
+    body { margin: 0; background: #f3ecda; }
+    .preview-wrap { width: 1100px; padding: 24px; }
+    .map-svg { width: 1000px; height: 560px; background: transparent; }
+  </style>
+</head>
+<body>
+  <div class="preview-wrap">
+    <section class="spread map-wrap" id="map">
+      <svg class="map-svg" viewBox="0 0 1000 600" role="img" aria-label="Skills and project map">
+        <g id="map-links"></g>
+        <g id="map-nodes"></g>
+      </svg>
+    </section>
+  </div>
+  <script src="../js/map-config.js"></script>
+  <script src="../js/map-layout.bundle.js"></script>
+  <script src="../js/map.js"></script>
+  <script>
+    drawSketchMap(true).then(function () {
+      var svg = document.querySelector('.map-svg');
+      if (svg) {
+        svg.classList.add('map-drawn', 'map-in-view', 'is-visible');
+        svg.querySelectorAll('.map-path').forEach(function (path) {
+          path.style.strokeDashoffset = '0';
+        });
+      }
+      document.documentElement.setAttribute('data-map-ready', '1');
+    });
+  </script>
+</body>
+</html>

@@ -45030,12 +45030,42 @@ var MapLayout = (() => {
   var FONT_SKILL = "700 18px Gaegu, cursive";
   var CHAR_W_PROJECT = 9.2;
   var CHAR_W_SKILL = 8.4;
+  var BUSY_SKILLS = {
+    sql: 1.25,
+    sklearn: 1.3,
+    pandas: 1.25,
+    numpy: 1.2,
+    seaborn: 1.15,
+    opencv: 1.2,
+    smote: 1.2,
+    warehouse: 1.25,
+    flask: 1.15,
+    fastapi: 1.15,
+    supabase: 1.15,
+    javascript: 1.15
+  };
+  function pickSoftHub(graph, meta3) {
+    let best = null;
+    let bestDeg = -1;
+    Object.keys(meta3).forEach((id2) => {
+      if (meta3[id2].type !== "skill" || !graph.hasNode(id2)) return;
+      const d = graph.degree(id2);
+      if (d > bestDeg) {
+        bestDeg = d;
+        best = id2;
+      }
+    });
+    return best || Object.keys(meta3).find((id2) => meta3[id2].type === "skill") || null;
+  }
   function deg(d) {
     return d * Math.PI / 180;
   }
-  function polar(radius2, angleDeg) {
+  function ellipseAtAngle(angleDeg, rx, ry) {
     const a = deg(angleDeg);
-    return { x: Math.cos(a) * radius2, y: Math.sin(a) * radius2 };
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const r = rx * ry / Math.sqrt(ry * c * (ry * c) + rx * s * (rx * s));
+    return { x: r * c, y: r * s };
   }
   function measureTextWidth(label, font, fallbackCharW) {
     const text = label || "";
@@ -45054,39 +45084,29 @@ var MapLayout = (() => {
     }
     return Math.max(text.length, 1) * fallbackCharW;
   }
-  function labelAwareMetrics(metaEntry) {
+  function labelAwareMetrics(metaEntry, id2) {
     const label = metaEntry.label || "";
+    const busy = BUSY_SKILLS[id2] || 1;
     if (metaEntry.type === "project") {
       const labelW2 = measureTextWidth(label, FONT_PROJECT, CHAR_W_PROJECT);
-      const boxW2 = Math.max(40, labelW2 + 14);
-      const boxH2 = 62;
+      const boxW2 = Math.max(42, labelW2 + 16) * Math.min(busy, 1.15);
+      const boxH2 = 64;
       return {
         width: boxW2,
         height: boxH2,
-        /* fCoSE body center relative to marker anchor */
         centerOffsetY: 12,
-        label: {
-          x: -boxW2 / 2,
-          y: 12,
-          w: boxW2,
-          h: 22
-        },
+        label: { x: -boxW2 / 2, y: 12, w: boxW2, h: 24 },
         markerR: 16
       };
     }
     const labelW = measureTextWidth(label, FONT_SKILL, CHAR_W_SKILL);
-    const boxW = Math.max(30, labelW + 12);
-    const boxH = 44;
+    const boxW = Math.max(32, labelW + 14) * busy;
+    const boxH = 46 * Math.min(busy, 1.2);
     return {
       width: boxW,
       height: boxH,
       centerOffsetY: -4,
-      label: {
-        x: -boxW / 2,
-        y: -26,
-        w: boxW,
-        h: 18
-      },
+      label: { x: -boxW / 2, y: -26, w: boxW, h: 18 },
       markerR: 8
     };
   }
@@ -45125,13 +45145,11 @@ var MapLayout = (() => {
       for (let j = i2 + 1; j < projects.length; j++) {
         const a = projects[i2];
         const b = projects[j];
-        const A = sets[a];
-        const B = sets[b];
         let inter = 0;
-        A.forEach((s) => {
-          if (B.has(s)) inter += 1;
+        sets[a].forEach((s) => {
+          if (sets[b].has(s)) inter += 1;
         });
-        const union = A.size + B.size - inter;
+        const union = sets[a].size + sets[b].size - inter;
         const sim = union === 0 ? 0 : inter / union;
         score[a + "|" + b] = sim;
         score[b + "|" + a] = sim;
@@ -45147,48 +45165,107 @@ var MapLayout = (() => {
     });
     return centrality;
   }
-  function seedPositions(graph, meta3, communities, centrality, hubId) {
-    const seeds = {};
-    const communityIds = [];
-    const seen = {};
-    Object.keys(meta3).forEach((id2) => {
-      const c = communities[id2];
-      if (seen[c] == null) {
-        seen[c] = communityIds.length;
-        communityIds.push(c);
-      }
-    });
-    const seatCount = Math.max(communityIds.length, 1);
-    const seats = {};
-    const seatRx = 230;
-    const seatRy = 118;
-    communityIds.forEach((cid, i2) => {
-      const ang = -160 + i2 * 360 / seatCount;
-      const a = deg(ang);
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      const r = seatRx * seatRy / Math.sqrt(seatRy * c * (seatRy * c) + seatRx * s * (seatRx * s));
-      seats[cid] = { x: r * c, y: r * s };
-    });
-    const projectsByCommunity = {};
-    Object.keys(meta3).forEach((id2) => {
-      if (meta3[id2].type !== "project") return;
-      const c = communities[id2];
-      if (!projectsByCommunity[c]) projectsByCommunity[c] = [];
-      projectsByCommunity[c].push(id2);
-    });
-    Object.keys(projectsByCommunity).forEach((c) => {
-      const list = projectsByCommunity[c];
-      const seat = seats[c] || { x: 0, y: 0 };
-      list.forEach((pid, i2) => {
-        const fan = list.length === 1 ? 0 : (i2 - (list.length - 1) / 2) * 46;
-        const ang = Math.atan2(seat.y, seat.x) * 180 / Math.PI || 0;
-        const t = deg(ang + 90);
-        seeds[pid] = {
-          x: seat.x + Math.cos(t) * fan,
-          y: seat.y + Math.sin(t) * fan
-        };
+  function orderProjectsForRing(projects, similarity, communities) {
+    if (projects.length <= 2) return projects.slice();
+    const left = projects.slice();
+    const ordered = [left.shift()];
+    while (left.length) {
+      const prev = ordered[ordered.length - 1];
+      let best = 0;
+      let bestScore = -1;
+      left.forEach((pid, idx) => {
+        const s = similarity[prev + "|" + pid] || 0;
+        const bonus = communities[prev] === communities[pid] ? 0.2 : 0;
+        if (s + bonus > bestScore) {
+          bestScore = s + bonus;
+          best = idx;
+        }
       });
+      ordered.push(left.splice(best, 1)[0]);
+    }
+    return ordered;
+  }
+  function balanceHubNeighborsOnRing(ordered, graph, hubId, similarity) {
+    if (!hubId || ordered.length < 4) return ordered.slice();
+    const hubLinked = ordered.filter((pid) => graph.hasEdge(pid, hubId));
+    const others = ordered.filter((pid) => !graph.hasEdge(pid, hubId));
+    if (hubLinked.length < 3) return ordered.slice();
+    const n = ordered.length;
+    const seats = new Array(n).fill(null);
+    const step3 = n / hubLinked.length;
+    hubLinked.forEach((pid, i2) => {
+      seats[Math.round(i2 * step3) % n] = pid;
+    });
+    const free = [];
+    for (let i2 = 0; i2 < n; i2++) if (!seats[i2]) free.push(i2);
+    others.slice().sort((a, b) => {
+      const bestA = Math.max(...hubLinked.map((h) => similarity[a + "|" + h] || 0));
+      const bestB = Math.max(...hubLinked.map((h) => similarity[b + "|" + h] || 0));
+      return bestB - bestA;
+    }).forEach((pid) => {
+      let bestSlot = free[0];
+      let bestScore = -Infinity;
+      free.forEach((slot) => {
+        const prev = seats[(slot - 1 + n) % n];
+        const next2 = seats[(slot + 1) % n];
+        let s = 0;
+        if (prev) s += similarity[pid + "|" + prev] || 0;
+        if (next2) s += similarity[pid + "|" + next2] || 0;
+        if (s > bestScore) {
+          bestScore = s;
+          bestSlot = slot;
+        }
+      });
+      seats[bestSlot] = pid;
+      free.splice(free.indexOf(bestSlot), 1);
+    });
+    const used = {};
+    seats.forEach((pid) => {
+      if (pid) used[pid] = true;
+    });
+    ordered.forEach((pid) => {
+      if (used[pid]) return;
+      const slot = seats.indexOf(null);
+      if (slot !== -1) seats[slot] = pid;
+    });
+    return seats.filter(Boolean);
+  }
+  function keepSharedPairsAdjacent(ordered, graph, meta3, hubId) {
+    const result = ordered.slice();
+    Object.keys(meta3).forEach((sid) => {
+      if (meta3[sid].type !== "skill" || sid === hubId) return;
+      const projs = projectNeighbors(graph, meta3, sid);
+      if (projs.length !== 2) return;
+      const a = projs[0];
+      const b = projs[1];
+      let i2 = result.indexOf(a);
+      let j = result.indexOf(b);
+      if (i2 < 0 || j < 0) return;
+      const n = result.length;
+      const circularDist = Math.min(Math.abs(i2 - j), n - Math.abs(i2 - j));
+      if (circularDist <= 1) return;
+      result.splice(j, 1);
+      i2 = result.indexOf(a);
+      result.splice(i2 + 1, 0, b);
+    });
+    return result;
+  }
+  function seedPositions(graph, meta3, communities, centrality, similarity, hubId) {
+    const seeds = {};
+    const projects = Object.keys(meta3).filter((id2) => meta3[id2].type === "project");
+    const similarityOrder = orderProjectsForRing(projects, similarity, communities);
+    const balanced = balanceHubNeighborsOnRing(similarityOrder, graph, hubId, similarity);
+    const ordered = keepSharedPairsAdjacent(balanced, graph, meta3, hubId);
+    const projectAngles = {};
+    const ringRx = 235;
+    const ringRy = 148;
+    const step3 = ordered.length ? 360 / ordered.length : 360;
+    const start = -150;
+    ordered.forEach((pid, i2) => {
+      const ang = start + i2 * step3;
+      projectAngles[pid] = ang;
+      const radScale = i2 % 2 === 0 ? 1.07 : 0.93;
+      seeds[pid] = ellipseAtAngle(ang, ringRx * radScale, ringRy * radScale);
     });
     Object.keys(meta3).forEach((id2) => {
       if (meta3[id2].type !== "skill") return;
@@ -45196,60 +45273,350 @@ var MapLayout = (() => {
         seeds[id2] = { x: 0, y: 0 };
         return;
       }
-      const projects = projectNeighbors(graph, meta3, id2);
-      if (!projects.length) {
-        const c = communities[id2];
-        const seat = seats[c] || { x: 40, y: 40 };
-        seeds[id2] = { x: seat.x * 0.55, y: seat.y * 0.55 };
+      const projs = projectNeighbors(graph, meta3, id2).filter((pid) => seeds[pid]);
+      if (!projs.length) {
+        seeds[id2] = ellipseAtAngle(20, 130, 86);
         return;
       }
-      let sx = 0;
-      let sy = 0;
-      let placed = 0;
-      projects.forEach((pid) => {
-        if (!seeds[pid]) return;
-        sx += seeds[pid].x;
-        sy += seeds[pid].y;
-        placed += 1;
+      let ax = 0;
+      let ay = 0;
+      projs.forEach((pid) => {
+        ax += Math.cos(deg(projectAngles[pid]));
+        ay += Math.sin(deg(projectAngles[pid]));
       });
-      if (!placed) {
-        seeds[id2] = { x: 30, y: 30 };
+      const meanAng = Math.atan2(ay, ax) * 180 / Math.PI;
+      if (projs.length === 1) {
+        const pid = projs[0];
+        const p2 = seeds[pid];
+        const exclusive = skillNeighbors(graph, meta3, pid).filter((sid) => {
+          if (sid === hubId) return false;
+          return projectNeighbors(graph, meta3, sid).length === 1;
+        });
+        const slot = Math.max(0, exclusive.indexOf(id2));
+        const fan = exclusive.length <= 1 ? 0 : (slot - (exclusive.length - 1) / 2) * 26;
+        const outRx = Math.hypot(p2.x, p2.y) + 54;
+        const outRy = outRx * (ringRy / ringRx);
+        seeds[id2] = ellipseAtAngle(projectAngles[pid] + fan, outRx, outRy);
+        const dx = seeds[id2].x - p2.x;
+        const dy = seeds[id2].y - p2.y;
+        const dist3 = Math.hypot(dx, dy) || 1;
+        if (dist3 < 48) {
+          seeds[id2].x = p2.x + dx / dist3 * 48;
+          seeds[id2].y = p2.y + dy / dist3 * 48;
+        } else if (dist3 > 78) {
+          seeds[id2].x = p2.x + dx / dist3 * 68;
+          seeds[id2].y = p2.y + dy / dist3 * 68;
+        }
         return;
       }
-      const mx = sx / placed;
-      const my = sy / placed;
-      const degree = centrality[id2] || 1;
-      if (projects.length === 1) {
-        const p2 = seeds[projects[0]];
-        const ang = Math.atan2(p2.y, p2.x) * 180 / Math.PI;
-        const outward = polar(48, ang + id2.length % 5 * 3 - 6);
-        seeds[id2] = { x: p2.x + outward.x * 0.85, y: p2.y + outward.y * 0.85 };
-        return;
-      }
-      const pull = Math.min(0.55, 0.22 + degree * 0.04);
-      seeds[id2] = { x: mx * (1 - pull * 0.35), y: my * (1 - pull * 0.35) };
+      let cx = 0;
+      let cy = 0;
+      projs.forEach((pid) => {
+        cx += seeds[pid].x;
+        cy += seeds[pid].y;
+      });
+      cx /= projs.length;
+      cy /= projs.length;
+      const outward = Math.hypot(cx, cy) || 1;
+      const lift = projs.length >= 3 ? 22 : 28;
+      seeds[id2] = {
+        x: cx + cx / outward * lift,
+        y: cy + cy / outward * lift
+      };
     });
-    if (hubId) {
-      seeds[hubId] = { x: 0, y: 0 };
-    }
+    if (hubId) seeds[hubId] = { x: 0, y: 0 };
     return seeds;
   }
   function softCenterHub(positions2, hubId, width2, height2, strength) {
     if (!hubId || !positions2[hubId]) return;
-    const targetX = width2 / 2;
-    const targetY = height2 / 2;
-    const dx = (targetX - positions2[hubId].x) * strength;
-    const dy = (targetY - positions2[hubId].y) * strength;
+    const dx = (width2 / 2 - positions2[hubId].x) * strength;
+    const dy = (height2 / 2 - positions2[hubId].y) * strength;
     Object.keys(positions2).forEach((id2) => {
       positions2[id2].x += dx;
       positions2[id2].y += dy;
+    });
+  }
+  function compactMapAroundHub(positions2, hubId, factor) {
+    const hub = positions2[hubId];
+    if (!hub) return;
+    Object.keys(positions2).forEach((id2) => {
+      if (id2 === hubId) return;
+      positions2[id2].x = hub.x + (positions2[id2].x - hub.x) * factor;
+      positions2[id2].y = hub.y + (positions2[id2].y - hub.y) * factor;
+    });
+  }
+  function enforceProjectHubClearance(positions2, meta3, hubId, minDist) {
+    if (!hubId || !positions2[hubId]) return;
+    const hub = positions2[hubId];
+    Object.keys(positions2).forEach((id2) => {
+      if (meta3[id2].type !== "project") return;
+      const p2 = positions2[id2];
+      const dx = p2.x - hub.x;
+      const dy = p2.y - hub.y;
+      const dist3 = Math.hypot(dx, dy) || 1e-3;
+      if (dist3 >= minDist) return;
+      p2.x = hub.x + dx / dist3 * minDist;
+      p2.y = hub.y + dy / dist3 * minDist;
+    });
+  }
+  function clearHubAura(positions2, meta3, hubId, minRadius, graph) {
+    if (!hubId || !positions2[hubId]) return;
+    const hub = positions2[hubId];
+    Object.keys(positions2).forEach((id2) => {
+      if (id2 === hubId || meta3[id2].type === "project") return;
+      if (graph && projectNeighbors(graph, meta3, id2).length === 1) return;
+      const p2 = positions2[id2];
+      const dx = p2.x - hub.x;
+      const dy = p2.y - hub.y;
+      const dist3 = Math.hypot(dx, dy) || 1e-3;
+      const need = BUSY_SKILLS[id2] ? minRadius + 28 : minRadius;
+      if (dist3 >= need) return;
+      const scale2 = need / dist3;
+      p2.x = hub.x + dx * scale2;
+      p2.y = hub.y + dy * scale2;
+    });
+  }
+  function separateNearHubSkills(positions2, meta3, hubId, maxRadius, graph) {
+    if (!hubId || !positions2[hubId]) return;
+    const hub = positions2[hubId];
+    const skills = Object.keys(positions2).filter((id2) => {
+      if (meta3[id2].type !== "skill" || id2 === hubId) return false;
+      if (graph && projectNeighbors(graph, meta3, id2).length === 1) return false;
+      return true;
+    });
+    for (let tick = 0; tick < 55; tick++) {
+      for (let i2 = 0; i2 < skills.length; i2++) {
+        for (let j = i2 + 1; j < skills.length; j++) {
+          const a = skills[i2];
+          const b = skills[j];
+          const pa = positions2[a];
+          const pb = positions2[b];
+          const da = Math.hypot(pa.x - hub.x, pa.y - hub.y);
+          const db = Math.hypot(pb.x - hub.x, pb.y - hub.y);
+          if (da > maxRadius && db > maxRadius) continue;
+          let angA = Math.atan2(pa.y - hub.y, pa.x - hub.x);
+          let angB = Math.atan2(pb.y - hub.y, pb.x - hub.x);
+          let dAng = angB - angA;
+          while (dAng > Math.PI) dAng -= Math.PI * 2;
+          while (dAng < -Math.PI) dAng += Math.PI * 2;
+          const minAng = BUSY_SKILLS[a] || BUSY_SKILLS[b] ? 0.34 : 0.26;
+          if (Math.abs(dAng) < minAng) {
+            const push3 = (minAng - Math.abs(dAng)) * 0.55;
+            const sign = dAng >= 0 ? 1 : -1;
+            angA -= push3 * sign;
+            angB += push3 * sign;
+          }
+          let ra = Math.max(da, 1);
+          let rb = Math.max(db, 1);
+          if (Math.abs(dAng) < 0.4 && Math.abs(ra - rb) < 36) {
+            if (ra <= rb) {
+              ra = Math.max(ra - 18, 90);
+              rb = rb + 22;
+            } else {
+              rb = Math.max(rb - 18, 90);
+              ra = ra + 22;
+            }
+          }
+          pa.x = hub.x + Math.cos(angA) * ra;
+          pa.y = hub.y + Math.sin(angA) * ra;
+          pb.x = hub.x + Math.cos(angB) * rb;
+          pb.y = hub.y + Math.sin(angB) * rb;
+        }
+      }
+    }
+  }
+  function reseatSharedSkills(positions2, graph, meta3, hubId) {
+    if (!hubId || !positions2[hubId]) return;
+    const hub = positions2[hubId];
+    const projSet = {};
+    Object.keys(meta3).forEach((id2) => {
+      if (meta3[id2].type === "project") projSet[id2] = true;
+    });
+    Object.keys(meta3).forEach((id2) => {
+      if (meta3[id2].type !== "skill" || id2 === hubId) return;
+      const projs = projectNeighbors(graph, meta3, id2).filter((pid) => positions2[pid]);
+      if (projs.length < 2) return;
+      let cx = 0;
+      let cy = 0;
+      projs.forEach((pid) => {
+        cx += positions2[pid].x;
+        cy += positions2[pid].y;
+      });
+      cx /= projs.length;
+      cy /= projs.length;
+      const dx = cx - hub.x;
+      const dy = cy - hub.y;
+      const dist3 = Math.hypot(dx, dy) || 1;
+      let lift = projs.length >= 3 ? 28 : 38;
+      if (projs.length === 2) {
+        const a = positions2[projs[0]];
+        const b = positions2[projs[1]];
+        const chord = Math.hypot(a.x - b.x, a.y - b.y);
+        if (chord < 170) lift += 22;
+        const px = -(b.y - a.y);
+        const py = b.x - a.x;
+        const plen = Math.hypot(px, py) || 1;
+        const side = px * dx + py * dy >= 0 ? 1 : -1;
+        cx += px / plen * 18 * side;
+        cy += py / plen * 18 * side;
+      }
+      let x2 = cx + dx / dist3 * lift;
+      let y2 = cy + dy / dist3 * lift;
+      Object.keys(projSet).forEach((pid) => {
+        if (projs.indexOf(pid) !== -1) return;
+        const p2 = positions2[pid];
+        if (!p2) return;
+        const ddx = x2 - p2.x;
+        const ddy = y2 - p2.y;
+        const dd = Math.hypot(ddx, ddy) || 1;
+        if (dd < 78) {
+          const push3 = (78 - dd) / dd;
+          x2 += ddx * push3;
+          y2 += ddy * push3;
+        }
+      });
+      positions2[id2] = { x: x2, y: y2 };
+    });
+  }
+  function compactBridgedProjects(positions2, graph, meta3, hubId) {
+    Object.keys(meta3).forEach((sid) => {
+      if (meta3[sid].type !== "skill" || sid === hubId) return;
+      const projs = projectNeighbors(graph, meta3, sid).filter((pid) => positions2[pid]);
+      if (projs.length !== 2) return;
+      if (graph.hasEdge(sid, hubId)) return;
+      const a = positions2[projs[0]];
+      const b = positions2[projs[1]];
+      const dist3 = Math.hypot(a.x - b.x, a.y - b.y);
+      if (dist3 < 170) return;
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      const pull = Math.min(0.16, (dist3 - 170) / dist3);
+      a.x += (mx - a.x) * pull;
+      a.y += (my - a.y) * pull;
+      b.x += (mx - b.x) * pull;
+      b.y += (my - b.y) * pull;
+      if (positions2[sid]) {
+        positions2[sid].x = mx;
+        positions2[sid].y = my;
+      }
+    });
+  }
+  function reanchorExclusiveSkills(positions2, graph, meta3, hubId, width2, height2) {
+    Object.keys(meta3).forEach((id2) => {
+      if (meta3[id2].type !== "skill" || id2 === hubId) return;
+      const projs = projectNeighbors(graph, meta3, id2);
+      if (projs.length !== 1) return;
+      const pid = projs[0];
+      const p2 = positions2[pid];
+      if (!p2) return;
+      const siblings2 = skillNeighbors(graph, meta3, pid).filter((sid) => {
+        if (sid === hubId) return false;
+        return projectNeighbors(graph, meta3, sid).length === 1;
+      });
+      const slot = Math.max(0, siblings2.indexOf(id2));
+      const n = Math.max(siblings2.length, 1);
+      const hub = positions2[hubId] || { x: width2 / 2, y: height2 / 2 };
+      const ox = p2.x - hub.x;
+      const oy = p2.y - hub.y;
+      const olen = Math.hypot(ox, oy) || 1;
+      const ux = ox / olen;
+      const uy = oy / olen;
+      const tx = -uy;
+      const ty = ux;
+      const packs = {
+        1: [[54, 0]],
+        2: [
+          [46, -58],
+          [46, 58]
+        ],
+        3: [
+          [50, -66],
+          [64, 0],
+          [50, 66]
+        ],
+        4: [
+          [48, -72],
+          [60, -28],
+          [60, 28],
+          [48, 72]
+        ]
+      };
+      const pack = packs[Math.min(n, 4)] || packs[3];
+      const off = pack[Math.min(slot, pack.length - 1)];
+      let radial = off[0];
+      let lateral = off[1];
+      if (uy > 0.35) {
+        radial = Math.max(36, radial - 8);
+        if (Math.abs(lateral) < 12) {
+          lateral = (slot - (n - 1) / 2) * 62 || -58;
+        }
+      }
+      let x2 = p2.x + ux * radial + tx * lateral;
+      let y2 = p2.y + uy * radial + ty * lateral;
+      if (y2 > p2.y + 6 && Math.abs(x2 - p2.x) < 78) {
+        const side = lateral !== 0 ? Math.sign(lateral) : slot % 2 === 0 ? -1 : 1;
+        const spread = 54 + slot * 36;
+        x2 = p2.x + side * spread;
+        y2 = p2.y - 26 - slot * 14;
+      }
+      positions2[id2] = { x: x2, y: y2 };
+    });
+  }
+  function separateExclusiveSiblings(positions2, graph, meta3, hubId) {
+    Object.keys(meta3).forEach((pid) => {
+      if (meta3[pid].type !== "project" || !positions2[pid]) return;
+      const siblings2 = skillNeighbors(graph, meta3, pid).filter((sid) => {
+        if (sid === hubId) return false;
+        return projectNeighbors(graph, meta3, sid).length === 1 && positions2[sid];
+      });
+      if (siblings2.length < 2) return;
+      for (let tick = 0; tick < 24; tick++) {
+        for (let i2 = 0; i2 < siblings2.length; i2++) {
+          for (let j = i2 + 1; j < siblings2.length; j++) {
+            const a = positions2[siblings2[i2]];
+            const b = positions2[siblings2[j]];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist3 = Math.hypot(dx, dy) || 1e-3;
+            const need = 64;
+            if (dist3 >= need) continue;
+            const push3 = (need - dist3) / 2;
+            const ux = dx / dist3;
+            const uy = dy / dist3;
+            a.x -= ux * push3;
+            a.y -= uy * push3;
+            b.x += ux * push3;
+            b.y += uy * push3;
+          }
+        }
+      }
+    });
+  }
+  function constrainExclusiveSkills(positions2, graph, meta3, hubId) {
+    Object.keys(meta3).forEach((id2) => {
+      if (meta3[id2].type !== "skill" || id2 === hubId) return;
+      const projs = projectNeighbors(graph, meta3, id2);
+      if (projs.length !== 1) return;
+      const p2 = positions2[projs[0]];
+      const s = positions2[id2];
+      if (!p2 || !s) return;
+      const dx = s.x - p2.x;
+      const dy = s.y - p2.y;
+      const dist3 = Math.hypot(dx, dy) || 1;
+      if (dist3 > 78) {
+        s.x = p2.x + dx / dist3 * 64;
+        s.y = p2.y + dy / dist3 * 64;
+      } else if (dist3 < 42) {
+        s.x = p2.x + dx / dist3 * 50;
+        s.y = p2.y + dy / dist3 * 50;
+      }
     });
   }
   function resolveLabelOverlaps(positions2, meta3, hubId, iterations) {
     const ids = Object.keys(positions2);
     const metrics = {};
     ids.forEach((id2) => {
-      metrics[id2] = labelAwareMetrics(meta3[id2]);
+      metrics[id2] = labelAwareMetrics(meta3[id2], id2);
     });
     function unionBox(id2) {
       const m = metrics[id2];
@@ -45273,7 +45640,7 @@ var MapLayout = (() => {
           const b = ids[j];
           const A = unionBox(a);
           const B = unionBox(b);
-          const pad = 8;
+          const pad = BUSY_SKILLS[a] || BUSY_SKILLS[b] ? 12 : 9;
           const overlapX = Math.min(A.r, B.r) - Math.max(A.l, B.l) + pad;
           const overlapY = Math.min(A.b, B.b) - Math.max(A.t, B.t) + pad;
           if (overlapX <= 0 || overlapY <= 0) continue;
@@ -45293,17 +45660,50 @@ var MapLayout = (() => {
           if (overlapX < overlapY) {
             ux = dx === 0 ? 1 : Math.sign(dx);
             uy = 0;
-            push3 = overlapX * 0.72;
+            push3 = overlapX * 0.8;
           } else {
             ux = 0;
             uy = dy === 0 ? 1 : Math.sign(dy);
-            push3 = overlapY * 0.72;
+            push3 = overlapY * 0.8;
           }
           const aHub = a === hubId;
           const bHub = b === hubId;
-          let w1 = aHub ? 0.12 : meta3[a].type === "project" ? 0.42 : 0.58;
-          let w2 = bHub ? 0.12 : meta3[b].type === "project" ? 0.42 : 0.58;
-          const sum = w1 + w2 || 1;
+          const aProj = meta3[a].type === "project";
+          const bProj = meta3[b].type === "project";
+          if (aProj && bProj && hubId && positions2[hubId]) {
+            const hub = positions2[hubId];
+            const nudge = Math.min(push3 * 0.55, 16);
+            [a, b].forEach((id2, idx) => {
+              const p2 = positions2[id2];
+              const hx = p2.x - hub.x;
+              const hy = p2.y - hub.y;
+              const dist3 = Math.hypot(hx, hy) || 1;
+              const dir = idx === 0 ? -1 : 1;
+              p2.x = hub.x + hx / dist3 * (dist3 + nudge * dir);
+              p2.y = hub.y + hy / dist3 * (dist3 + nudge * dir);
+            });
+            continue;
+          }
+          let w1 = aHub || aProj ? 0 : 1;
+          let w2 = bHub || bProj ? 0 : 1;
+          if (aProj && !bProj) {
+            w1 = 0;
+            w2 = 1;
+          }
+          if (bProj && !aProj) {
+            w1 = 1;
+            w2 = 0;
+          }
+          if (aHub) {
+            w1 = 0;
+            w2 = 1;
+          }
+          if (bHub) {
+            w1 = 1;
+            w2 = 0;
+          }
+          const sum = w1 + w2;
+          if (sum === 0) continue;
           w1 /= sum;
           w2 /= sum;
           positions2[a].x -= ux * push3 * w1;
@@ -45316,7 +45716,7 @@ var MapLayout = (() => {
   }
   function enforceMinDistances(positions2, meta3, hubId) {
     const ids = Object.keys(positions2);
-    for (let tick = 0; tick < 24; tick++) {
+    for (let tick = 0; tick < 28; tick++) {
       for (let i2 = 0; i2 < ids.length; i2++) {
         for (let j = i2 + 1; j < ids.length; j++) {
           const a = ids[i2];
@@ -45326,19 +45726,25 @@ var MapLayout = (() => {
           const dx = pb.x - pa.x;
           const dy = pb.y - pa.y;
           const dist3 = Math.hypot(dx, dy) || 1e-3;
-          let need = 36;
-          if (meta3[a].type === "project" && meta3[b].type === "project") need = 88;
-          else if (meta3[a].type === "project" || meta3[b].type === "project") need = 58;
-          else need = 42;
+          let need = 38;
+          if (meta3[a].type === "project" && meta3[b].type === "project") need = 112;
+          else if (a === hubId || b === hubId) need = 78;
+          else if (meta3[a].type === "project" || meta3[b].type === "project") need = 66;
+          else need = 72;
+          if (BUSY_SKILLS[a] || BUSY_SKILLS[b]) need += 14;
           const overlap = need - dist3;
           if (overlap <= 0) continue;
           const ux = dx / dist3;
           const uy = dy / dist3;
           const aHub = a === hubId;
           const bHub = b === hubId;
-          let w1 = aHub ? 0.1 : 0.5;
-          let w2 = bHub ? 0.1 : 0.5;
-          const sum = w1 + w2 || 1;
+          const aProj = meta3[a].type === "project";
+          const bProj = meta3[b].type === "project";
+          if (aProj && bProj) continue;
+          let w1 = aProj || aHub ? 0 : 1;
+          let w2 = bProj || bHub ? 0 : 1;
+          const sum = w1 + w2;
+          if (sum === 0) continue;
           w1 /= sum;
           w2 /= sum;
           pa.x -= ux * overlap * w1;
@@ -45349,35 +45755,86 @@ var MapLayout = (() => {
       }
     }
   }
-  function landscapeFit(positions2, width2, height2, pad, hubId) {
+  function compactSatelliteComponents(positions2, components2, hubId, meta3) {
+    const hubComp = components2.find((c) => c.indexOf(hubId) !== -1) || components2[0] || [];
+    const hubSet = {};
+    hubComp.forEach((id2) => {
+      hubSet[id2] = true;
+    });
+    components2.forEach((comp) => {
+      if (!comp.length) return;
+      if (comp.indexOf(hubId) !== -1) return;
+      if (comp.length > 6) return;
+      let cx = 0;
+      let cy = 0;
+      comp.forEach((id2) => {
+        cx += positions2[id2].x;
+        cy += positions2[id2].y;
+      });
+      cx /= comp.length;
+      cy /= comp.length;
+      const pull = 0.42;
+      comp.forEach((id2) => {
+        positions2[id2].x += (cx - positions2[id2].x) * pull;
+        positions2[id2].y += (cy - positions2[id2].y) * pull;
+      });
+      cx = 0;
+      cy = 0;
+      comp.forEach((id2) => {
+        cx += positions2[id2].x;
+        cy += positions2[id2].y;
+      });
+      cx /= comp.length;
+      cy /= comp.length;
+      let hubCx = 0;
+      let hubCy = 0;
+      let hubN = 0;
+      Object.keys(hubSet).forEach((id2) => {
+        if (!positions2[id2]) return;
+        hubCx += positions2[id2].x;
+        hubCy += positions2[id2].y;
+        hubN += 1;
+      });
+      if (!hubN) return;
+      hubCx /= hubN;
+      hubCy /= hubN;
+      const dx = cx - hubCx;
+      const dy = cy - hubCy;
+      const dist3 = Math.hypot(dx, dy) || 1;
+      const target = 185;
+      if (dist3 > target + 20) {
+        const scale2 = target / dist3;
+        const ox = hubCx + dx * scale2 - cx;
+        const oy = hubCy + dy * scale2 - cy;
+        comp.forEach((id2) => {
+          positions2[id2].x += ox;
+          positions2[id2].y += oy;
+        });
+      }
+    });
+  }
+  function landscapeFit(positions2, width2, height2, pad, hubId, meta3) {
     const ids = Object.keys(positions2);
     if (!ids.length) return;
     const hub = hubId && positions2[hubId] ? positions2[hubId] : { x: width2 / 2, y: height2 / 2 };
     let maxDx = 1;
     let maxDy = 1;
     ids.forEach((id2) => {
+      if (meta3 && meta3[id2] && meta3[id2].type === "skill" && id2 !== hubId) return;
       maxDx = Math.max(maxDx, Math.abs(positions2[id2].x - hub.x));
       maxDy = Math.max(maxDy, Math.abs(positions2[id2].y - hub.y));
     });
     const innerW = width2 - pad * 2;
     const innerH = height2 - pad * 2;
-    let scaleX = innerW / (2 * maxDx);
-    let scaleY = innerH / (2 * maxDy);
-    scaleX = Math.min(Math.max(scaleX, 0.85), 1.35);
-    scaleY = Math.min(scaleY, 1.05);
-    if (maxDx * scaleX < maxDy * scaleY * 1.15) {
-      scaleX = Math.min(1.4, maxDy * scaleY * 1.25 / maxDx);
-    }
+    const scale2 = Math.min(innerW / (2 * maxDx), innerH / (2 * maxDy), 1.05);
     ids.forEach((id2) => {
-      positions2[id2].x = (positions2[id2].x - hub.x) * scaleX + width2 / 2;
-      positions2[id2].y = (positions2[id2].y - hub.y) * scaleY + height2 / 2;
+      positions2[id2].x = (positions2[id2].x - hub.x) * scale2 + width2 / 2;
+      positions2[id2].y = (positions2[id2].y - hub.y) * scale2 + height2 / 2;
     });
   }
   function flattenTallAspect(positions2, hubId, maxHeightOverWidth) {
     const ids = Object.keys(positions2);
     if (!ids.length) return;
-    const hub = hubId && positions2[hubId] ? positions2[hubId] : null;
-    if (!hub) return;
     let minX = Infinity;
     let maxX = -Infinity;
     let minY = Infinity;
@@ -45391,9 +45848,10 @@ var MapLayout = (() => {
     const w = Math.max(maxX - minX, 1);
     const h = Math.max(maxY - minY, 1);
     if (h / w <= maxHeightOverWidth) return;
+    const midY = hubId && positions2[hubId] ? positions2[hubId].y : (minY + maxY) / 2;
     const scaleY = w * maxHeightOverWidth / h;
     ids.forEach((id2) => {
-      positions2[id2].y = (positions2[id2].y - hub.y) * scaleY + hub.y;
+      positions2[id2].y = (positions2[id2].y - midY) * scaleY + midY;
     });
   }
   function computeMapLayout(config) {
@@ -45401,8 +45859,8 @@ var MapLayout = (() => {
     const links = config.MAP_LINKS;
     const width2 = config.MAP_W || FRAME_W;
     const height2 = config.MAP_H || FRAME_H;
-    const hubId = meta3.python ? "python" : Object.keys(meta3).find((id2) => meta3[id2].type === "skill");
     const graph = buildGraphologyGraph(meta3, links);
+    const hubId = pickSoftHub(graph, meta3);
     let seed = 1592639710;
     const rng = () => {
       seed = seed * 1664525 + 1013904223 >>> 0;
@@ -45418,13 +45876,13 @@ var MapLayout = (() => {
         graph.setNodeAttribute(id2, "centrality", centrality[id2] || 0);
       }
     });
-    const seeds = seedPositions(graph, meta3, communities, centrality, hubId);
+    const seeds = seedPositions(graph, meta3, communities, centrality, similarity, hubId);
     const dimensions2 = {};
     const elements = [];
     graph.forEachNode((id2, attrs) => {
-      const metrics = labelAwareMetrics(meta3[id2]);
+      const metrics = labelAwareMetrics(meta3[id2], id2);
       dimensions2[id2] = metrics;
-      const seed2 = seeds[id2] || { x: 0, y: 0 };
+      const s = seeds[id2] || { x: 0, y: 0 };
       elements.push({
         group: "nodes",
         data: {
@@ -45436,10 +45894,9 @@ var MapLayout = (() => {
           width: metrics.width,
           height: metrics.height
         },
-        /* Seed in frame space; marker anchor ≈ body center for fCoSE. */
         position: {
-          x: seed2.x + width2 / 2,
-          y: seed2.y + height2 / 2 + metrics.centerOffsetY
+          x: s.x + width2 / 2,
+          y: s.y + height2 / 2 + metrics.centerOffsetY
         }
       });
     });
@@ -45447,11 +45904,7 @@ var MapLayout = (() => {
     graph.forEachEdge((edgeId, attrs, source, target) => {
       elements.push({
         group: "edges",
-        data: {
-          id: "e" + edgeIndex++,
-          source,
-          target
-        }
+        data: { id: "e" + edgeIndex++, source, target }
       });
     });
     const cy = cytoscape2({
@@ -45472,6 +45925,13 @@ var MapLayout = (() => {
         }
       ]
     });
+    const fixedNodeConstraint = Object.keys(meta3).filter((id2) => meta3[id2].type === "project" && seeds[id2]).map((id2) => ({
+      nodeId: id2,
+      position: {
+        x: seeds[id2].x + width2 / 2,
+        y: seeds[id2].y + height2 / 2 + dimensions2[id2].centerOffsetY
+      }
+    }));
     return new Promise((resolve2, reject2) => {
       try {
         const layout4 = cy.layout({
@@ -45480,75 +45940,110 @@ var MapLayout = (() => {
           randomize: false,
           animate: false,
           fit: false,
-          padding: 24,
+          padding: 28,
           nodeDimensionsIncludeLabels: true,
           uniformNodeDimensions: false,
-          packComponents: true,
-          tile: true,
-          /* Prefer side-by-side component packing over a vertical stack. */
-          tilingPaddingVertical: 48,
-          tilingPaddingHorizontal: 28,
+          /* All projects share one seeded ring — don't retile components apart. */
+          packComponents: false,
+          tile: false,
           samplingType: true,
           sampleSize: 25,
-          nodeSeparation: 88,
+          nodeSeparation: 90,
           nodeRepulsion: (node) => {
-            if (node.data("nodeType") === "project") return 7200;
+            if (node.id() === hubId) return 11e3;
+            if (node.data("nodeType") === "project") return 6500;
             const c = node.data("centrality") || 1;
-            return 4600 + Math.min(c, 8) * 260;
+            return 5800 + Math.min(c, 8) * 300;
           },
           idealEdgeLength: (edge) => {
             const s = edge.source();
             const t = edge.target();
             const sameCommunity = s.data("community") === t.data("community");
-            const a = s.data("nodeType");
-            const b = t.data("nodeType");
             if (s.id() === hubId || t.id() === hubId) {
-              return sameCommunity ? 102 : 124;
+              return sameCommunity ? 150 : 168;
             }
-            if (a === "project" || b === "project") {
-              return sameCommunity ? 82 : 98;
+            if (s.data("nodeType") === "project" || t.data("nodeType") === "project") {
+              return sameCommunity ? 64 : 78;
             }
-            return 86;
+            return 70;
           },
           edgeElasticity: (edge) => {
             const s = edge.source();
             const t = edge.target();
-            if (s.id() === hubId || t.id() === hubId) return 0.32;
-            return 0.42;
+            if (s.id() === hubId || t.id() === hubId) return 0.22;
+            return 0.55;
           },
           nestingFactor: 0.1,
-          numIter: 2800,
-          gravity: 0.42,
-          gravityRange: 3.4,
+          numIter: 2600,
+          gravity: 0.32,
+          gravityRange: 3.8,
           gravityCompound: 1,
           gravityRangeCompound: 1.5,
-          initialEnergyOnIncremental: 0.3,
-          /* Soft hub preference via seed only — no fixedNodeConstraint. */
+          initialEnergyOnIncremental: 0.22,
+          fixedNodeConstraint,
           boundingBox: {
-            x1: 16,
+            x1: 24,
             y1: 40,
-            w: width2 - 32,
+            w: width2 - 48,
             h: height2 - 80
           },
           stop: () => {
             const positions2 = {};
-            cy.nodes().forEach((node) => {
-              const id2 = node.id();
-              const p2 = node.position();
-              const metrics = dimensions2[id2];
+            const fcoseHub = hubId && cy.getElementById(hubId).length ? cy.getElementById(hubId).position() : { x: width2 / 2, y: height2 / 2 };
+            if (hubId) {
+              positions2[hubId] = { x: width2 / 2, y: height2 / 2 };
+            }
+            Object.keys(meta3).forEach((id2) => {
+              if (meta3[id2].type !== "project" || !seeds[id2]) return;
               positions2[id2] = {
-                x: p2.x,
-                y: p2.y - (metrics ? metrics.centerOffsetY : 0)
+                x: width2 / 2 + seeds[id2].x,
+                y: height2 / 2 + seeds[id2].y
               };
             });
-            softCenterHub(positions2, hubId, width2, height2, 0.8);
-            landscapeFit(positions2, width2, height2, 40, hubId);
-            resolveLabelOverlaps(positions2, meta3, hubId, 120);
+            Object.keys(meta3).forEach((id2) => {
+              if (meta3[id2].type !== "skill" || id2 === hubId || !seeds[id2]) return;
+              positions2[id2] = {
+                x: width2 / 2 + seeds[id2].x,
+                y: height2 / 2 + seeds[id2].y
+              };
+            });
+            cy.nodes().forEach((node) => {
+              const id2 = node.id();
+              if (meta3[id2].type !== "skill" || id2 === hubId) return;
+              if (projectNeighbors(graph, meta3, id2).length < 2) return;
+              if (!positions2[id2]) return;
+              const p2 = node.position();
+              const ox = p2.x - fcoseHub.x;
+              const oy = p2.y - fcoseHub.y - (dimensions2[id2] ? dimensions2[id2].centerOffsetY : 0);
+              positions2[id2].x += ox * 0.18;
+              positions2[id2].y += oy * 0.18;
+            });
+            landscapeFit(positions2, width2, height2, 44, hubId, meta3);
+            reanchorExclusiveSkills(positions2, graph, meta3, hubId, width2, height2);
+            compactSatelliteComponents(positions2, components2, hubId, meta3);
+            compactBridgedProjects(positions2, graph, meta3, hubId);
+            reanchorExclusiveSkills(positions2, graph, meta3, hubId, width2, height2);
+            reseatSharedSkills(positions2, graph, meta3, hubId);
+            clearHubAura(positions2, meta3, hubId, 112, graph);
+            separateNearHubSkills(positions2, meta3, hubId, 175, graph);
+            resolveLabelOverlaps(positions2, meta3, hubId, 240);
+            constrainExclusiveSkills(positions2, graph, meta3, hubId);
             enforceMinDistances(positions2, meta3, hubId);
-            resolveLabelOverlaps(positions2, meta3, hubId, 40);
+            reseatSharedSkills(positions2, graph, meta3, hubId);
+            clearHubAura(positions2, meta3, hubId, 104, graph);
+            separateNearHubSkills(positions2, meta3, hubId, 165, graph);
+            resolveLabelOverlaps(positions2, meta3, hubId, 130);
+            constrainExclusiveSkills(positions2, graph, meta3, hubId);
+            enforceProjectHubClearance(positions2, meta3, hubId, 148);
+            reanchorExclusiveSkills(positions2, graph, meta3, hubId, width2, height2);
+            separateExclusiveSiblings(positions2, graph, meta3, hubId);
+            resolveLabelOverlaps(positions2, meta3, hubId, 80);
+            enforceMinDistances(positions2, meta3, hubId);
+            separateExclusiveSiblings(positions2, graph, meta3, hubId);
+            flattenTallAspect(positions2, hubId, 0.9);
             softCenterHub(positions2, hubId, width2, height2, 1);
-            flattenTallAspect(positions2, hubId, 0.7);
-            softCenterHub(positions2, hubId, width2, height2, 1);
+            compactMapAroundHub(positions2, hubId, 0.86);
+            resolveLabelOverlaps(positions2, meta3, hubId, 120);
             resolve2({
               positions: positions2,
               dimensions: dimensions2,

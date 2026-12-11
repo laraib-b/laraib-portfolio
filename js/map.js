@@ -114,7 +114,8 @@ function wavyPath(x1, y1, x2, y2, side, amp) {
   var nx = -dy / len;
   var ny = dx / len;
   var sign = side == null ? 1 : side;
-  var wobble = (amp != null ? amp : (len > 160 ? 8 : 5)) * sign;
+  /* Subtle constellation bends — enough to dodge labels when needed. */
+  var wobble = (amp != null ? amp : (len > 180 ? 8 : 4.5)) * sign;
   return 'M' + x1 + ',' + y1 + ' Q' + (mx + nx * wobble) + ',' + (my + ny * wobble) + ' ' + x2 + ',' + y2;
 }
 
@@ -139,7 +140,7 @@ function scoreCurveAgainstNodes(aId, bId, ctrl, nodesById) {
   var a = nodesById[aId];
   var b = nodesById[bId];
   var score = 0;
-  var samples = [0.18, 0.32, 0.5, 0.68, 0.82];
+  var samples = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
   Object.keys(nodesById).forEach(function (id) {
     if (id === aId || id === bId) return;
     var n = nodesById[id];
@@ -148,18 +149,18 @@ function scoreCurveAgainstNodes(aId, bId, ctrl, nodesById) {
     var minD = Infinity;
     samples.forEach(function (t) {
       var pt = pointOnQuad(a.x, a.y, ctrl.x, ctrl.y, b.x, b.y, t);
-      if (pointHitsBox(pt, box, 2) || pointHitsBox(pt, label, 2)) {
-        score += 55;
-      }
+      if (pointHitsBox(pt, label, 4)) score += 140;
+      else if (pointHitsBox(pt, box, 3)) score += 95;
       var dd = Math.hypot(pt.x - n.x, pt.y - n.y);
       if (dd < minD) minD = dd;
     });
-    var clear = (n.r || 20) + 10;
-    if (minD < clear) score += (clear - minD) * 8;
-    score += 14 / Math.max(minD, 1);
+    var clear = (n.r || 20) + 14;
+    if (minD < clear) score += (clear - minD) * 14;
+    score += 18 / Math.max(minD, 1);
   });
-  /* Prefer shorter, calmer bends. */
-  score += ctrl.len * 0.01 + Math.abs(ctrl.x - (a.x + b.x) / 2) * 0.02;
+  /* Prefer calm strokes, but never at the cost of cutting labels. */
+  score += ctrl.len * 0.01 + Math.abs(ctrl.x - (a.x + b.x) / 2) * 0.025;
+  score += Math.abs(ctrl.y - (a.y + b.y) / 2) * 0.025;
   return score;
 }
 
@@ -194,8 +195,8 @@ function chooseCurveRoutes(nodesById, edges) {
     var b = nodesById[pair[1]];
     if (!a || !b) return;
     var len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    var amps = [4, 8, 12, 18, 24, 32];
-    var best = { sign: 1, amp: len > 140 ? 10 : 6, score: Infinity };
+    var amps = [3, 7, 12, 18, 26, 36, 48];
+    var best = { sign: 1, amp: len > 160 ? 10 : 5, score: Infinity };
 
     [-1, 1].forEach(function (sign) {
       amps.forEach(function (amp) {
